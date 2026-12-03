@@ -23,8 +23,7 @@ html.auth-ready body {
 </style>
 
   <script type="module" src="./js/admin-auth.js"></script>
-  <script type="module" src="./js/admin-specialists.js"></script>>
-
+  <script type="module" src="./js/admin-specialists.js"></script>
   <script>
   const savedTheme = localStorage.getItem("pweb_theme");
 
@@ -171,28 +170,200 @@ html.auth-ready body {
     </section>
   </main>
 
+
   <dialog id="specialistDialog" class="asp-dialog" aria-labelledby="dialogTitle">
     <form id="specialistForm">
+  
       <div class="asp-dialog-head">
-        <div><p class="asp-eyebrow">SPECIALIST DETAILS</p><h2 id="dialogTitle">Add specialist</h2></div>
-        <button type="button" class="asp-icon-button" id="closeDialog" aria-label="Close">×</button>
+        <div>
+          <p class="asp-eyebrow">PRACTICE ADMINISTRATION</p>
+          <h2 id="dialogTitle">Register specialist</h2>
+          <p class="asp-dialog-description">
+            Add a healthcare professional to your practice directory.
+          </p>
+        </div>
+  
+        <button type="button" class="asp-icon-button" id="closeDialog" aria-label="Close">
+          &times;
+        </button>
       </div>
-      <div class="asp-form-grid">
-        <label class="asp-wide">Full name <input id="newName" type="text" required maxlength="90" placeholder="Dr. Full name"></label>
-        <label>Specialty <select id="newSpecialty" required></select></label>
-        <label>Availability <select id="newStatus"><option>On duty</option><option>In theatre</option><option>On leave</option><option>Unavailable</option></select></label>
-        <label>Email <input id="newEmail" type="email" placeholder="name@hospital.co.za"></label>
-        <label>Contact number <input id="newPhone" type="tel" maxlength="30"></label>
-        <label class="asp-wide">Professional registration number <input id="newRegistration" type="text" maxlength="60" autocomplete="off"></label>
-      </div>
+  
+      <!-- Personal information -->
+      <section class="asp-form-section">
+        <div class="asp-form-section-heading">
+          <h3>Personal information</h3>
+          <p>Basic identification and contact details.</p>
+        </div>
+  
+        <div class="asp-form-grid">
+          <label>
+            Professional title
+            <select id="newTitle">
+              <option value="Dr.">Dr.</option>
+              <option value="Prof.">Prof.</option>
+              <option value="Mr.">Mr.</option>
+              <option value="Ms.">Ms.</option>
+              <option value="Mrs.">Mrs.</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+  
+          <label>
+            Full name *
+            <input id="newName" type="text" required maxlength="90"
+                   autocomplete="name" placeholder="Enter full name">
+          </label>
+  
+          <label>
+            Email address
+            <input id="newEmail" type="email" autocomplete="email"
+                   placeholder="name@example.com">
+          </label>
+  
+          <label>
+            Contact number
+            <input id="newPhone" type="tel" maxlength="30"
+                   autocomplete="tel" placeholder="+27 00 000 0000">
+          </label>
+        </div>
+      </section>
+  
+      <!-- Professional information -->
+      <section class="asp-form-section">
+        <div class="asp-form-section-heading">
+          <h3>Professional information</h3>
+          <p>Specialisation, registration and qualifications.</p>
+        </div>
+  
+        <div class="asp-form-grid">
+          <label>
+            Medical specialty *
+            <select id="newSpecialty" required>
+              <option value="">Select specialty</option>
+              <!-- Existing specialty options -->
+              <option value="Other">Other</option>
+            </select>
+          </label>
+          
+          <label id="newSpecialtyOtherWrap" class="asp-wide" hidden>
+            Other medical specialty *
+            <input
+              id="newSpecialtyOther"
+              type="text"
+              maxlength="120"
+              placeholder="Enter the medical specialty"
+            >
+          </label>
+            Professional council
+            <select id="newCouncil">
+              <option value="">Select council</option>
+              <option value="HPCSA">HPCSA</option>
+              <option value="SANC">SANC</option>
+              <option value="AHPCSA">AHPCSA</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+  
+          <label id="newCouncilOtherWrap" class="asp-wide" hidden>
+            Other professional council *
+            <input id="newCouncilOther" type="text" maxlength="120"
+                   placeholder="Enter the professional council name">
+          </label>
+  
+          <label class="asp-wide">
+            Professional registration number
+            <input id="newRegistration" type="text" maxlength="60"
+                   autocomplete="off" placeholder="Enter registration number">
+          </label>
+  
+          <label class="asp-wide">
+            Qualifications
+            <textarea id="newQualifications" rows="3" maxlength="1000"
+                      placeholder="e.g. MBChB, FCS(SA), MMed"></textarea>
+          </label>
+        </div>
+      </section>
+  
+      <!-- Practice information -->
+      <section class="asp-form-section">
+        <div class="asp-form-section-heading">
+          <h3>Practice information</h3>
+          <p>How this specialist operates within the practice.</p>
+        </div>
+  
+        <div class="asp-form-grid">
+          <label>
+            Availability status
+            <select id="newStatus">
+              <option value="On duty">On duty</option>
+              <option value="In theatre">In theatre</option>
+              <option value="On leave">On leave</option>
+              <option value="Unavailable">Unavailable</option>
+            </select>
+          </label>
+  
+          <label>
+            Consultation type
+            <select id="newConsultationType">
+              <option value="">Select consultation type</option>
+              <option value="In person">In person</option>
+              <option value="Online">Online</option>
+              <option value="Both">Both</option>
+            </select>
+          </label>
+  
+          <label class="asp-wide">
+            Professional biography
+            <textarea id="newBio" rows="4" maxlength="2000"
+                      placeholder="Describe the specialist's experience, professional interests and services."></textarea>
+          </label>
+        </div>
+      </section>
+  
+      <!-- Account access -->
+      <section class="asp-form-section">
+        <div class="asp-form-section-heading">
+          <h3>Account access</h3>
+          <p>Configure whether the specialist will use Pweb.</p>
+        </div>
+  
+        <div class="asp-access-notice">
+          <div>
+            <strong>Specialist login account</strong>
+            <p>
+              A specialist profile can exist without a login account.
+              Account invitations can be handled separately.
+            </p>
+          </div>
+  
+          <label class="asp-switch-label">
+            <input type="checkbox" id="newAccountAccess">
+            <span>Enable account setup</span>
+          </label>
+        </div>
+      </section>
+  
       <p id="formError" class="asp-error" role="alert"></p>
+  
       <div class="asp-form-actions">
-        <button type="button" class="asp-btn" id="cancelDialog">Cancel</button>
-        <button type="submit" class="asp-btn asp-primary">Save specialist</button>
+        <p class="asp-form-footnote">Fields marked with * are required.</p>
+  
+        <div>
+          <button type="button" class="asp-btn" id="cancelDialog">Cancel</button>
+          <button type="submit" class="asp-btn asp-primary" id="saveSpecialist">
+            Register specialist
+          </button>
+        </div>
       </div>
+  
     </form>
   </dialog>
-
+  
+  <!-- Toast notifications -->
+  <div id="aspToastRegion"
+       class="asp-toast-region"
+       aria-live="polite"
+       aria-atomic="false"></div>
 
 </body>
 </html>

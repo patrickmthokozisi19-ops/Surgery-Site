@@ -110,16 +110,16 @@ import { supabase } from "./supabase-client.js";
     $('specialistRows').innerHTML = results.map(person => `
       <tr>
         <td>
-          <div class="asp-person">
-            <span class="asp-avatar">
-              ${escapeHTML(initials(person.full_name))}
-            </span>
-
-            <span>
-              <strong>${escapeHTML(person.full_name)}</strong>
-              <small>${escapeHTML(person.id)}</small>
-            </span>
-          </div>
+        <div class="asp-person">
+        <span class="asp-avatar">
+          ${escapeHTML(initials(person.full_name))}
+        </span>
+      
+        <div class="asp-person-details">
+          <strong>${escapeHTML(person.full_name)}</strong>
+          <small>${escapeHTML(person.id)}</small>
+        </div>
+      </div>
         </td>
 
         <td>${escapeHTML(person.specialty || 'Not specified')}</td>
@@ -210,14 +210,86 @@ import { supabase } from "./supabase-client.js";
   setupNavigation();
   setupSpecialtyOptions();
 
-  // Adding specialists will be connected to the backend separately.
-  $('addSpecialist').disabled = true;
-  $('addSpecialist').title =
-    'Specialist registration will be enabled after backend integration.';
+// Specialist registration dialog
+const specialistDialog = $('specialistDialog');
+
+$('addSpecialist').addEventListener('click', () => {
+  $('specialistForm').reset();
+  $('formError').textContent = '';
+  specialistDialog.showModal();
+});
+
+$('closeDialog').addEventListener('click', () => {
+  specialistDialog.close();
+});
+
+$('cancelDialog').addEventListener('click', () => {
+  specialistDialog.close();
+});
 
   $('searchSpecialists').addEventListener('input', render);
   $('filterSpecialty').addEventListener('change', render);
 
+  // ==========================================================
+// CONDITIONAL PROFESSIONAL COUNCIL & SPECIALTY FIELDS
+// ==========================================================
+
+const councilSelect = document.getElementById("newCouncil");
+const councilOtherWrap = document.getElementById("newCouncilOtherWrap");
+const councilOtherInput = document.getElementById("newCouncilOther");
+
+const specialtySelect = document.getElementById("newSpecialty");
+const specialtyOtherWrap = document.getElementById("newSpecialtyOtherWrap");
+const specialtyOtherInput = document.getElementById("newSpecialtyOther");
+
+// Professional council
+function toggleOtherCouncil() {
+  const isOther = councilSelect.value === "Other";
+
+  councilOtherWrap.hidden = !isOther;
+  councilOtherInput.required = isOther;
+
+  if (!isOther) {
+    councilOtherInput.value = "";
+  }
+}
+
+// Medical specialty
+function toggleOtherSpecialty() {
+  const isOther = specialtySelect.value === "Other";
+
+  specialtyOtherWrap.hidden = !isOther;
+  specialtyOtherInput.required = isOther;
+
+  if (!isOther) {
+    specialtyOtherInput.value = "";
+  }
+}
+
+// Listen for changes
+councilSelect.addEventListener("change", toggleOtherCouncil);
+specialtySelect.addEventListener("change", toggleOtherSpecialty);
+
+// Initialise fields
+toggleOtherCouncil();
+toggleOtherSpecialty();
+
+
+// ==========================================================
+// GET VALUES FOR BACKEND SUBMISSION
+// ==========================================================
+
+function getSelectedCouncil() {
+  return councilSelect.value === "Other"
+    ? councilOtherInput.value.trim()
+    : councilSelect.value;
+}
+
+function getSelectedSpecialty() {
+  return specialtySelect.value === "Other"
+    ? specialtyOtherInput.value.trim()
+    : specialtySelect.value;
+}
   loadSpecialists();
 
 })();
