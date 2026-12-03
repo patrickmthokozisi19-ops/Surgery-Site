@@ -8269,7 +8269,94 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
       grid-column: auto;
     }
   }
+/* Toast notifications */
+
+.asp .asp-toast-region {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: grid;
+  gap: 10px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
 }
+
+.asp .asp-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 16px;
+  background: #fff;
+  color: #172033;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  box-shadow: 0 12px 35px rgba(15, 23, 42, .12);
+  pointer-events: auto;
+  animation: asp-toast-in .2s ease-out;
+}
+
+.asp .asp-toast-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #E8F5EE;
+  color: #237A4B;
+  font-weight: 700;
+}
+
+.asp .asp-toast-error .asp-toast-icon {
+  background: #FDECEC;
+  color: #B42318;
+}
+
+.asp .asp-toast-message {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.asp .asp-toast-close {
+  border: 0;
+  background: transparent;
+  color: #64748B;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+.asp .asp-toast.is-leaving {
+  opacity: 0;
+  transform: translateX(12px);
+  transition: .25s ease;
+}
+
+.asp #saveSpecialist:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+@keyframes asp-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .asp .asp-toast-region {
+    top: 12px;
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
+}}
 
 
 @layer specialist-profile {
