@@ -585,12 +585,16 @@ import { supabase } from "./supabase-client.js";
        13. OPEN BOOKINGS PAGE
        ========================================================= */
 
-    function openNewBooking() {
-        /*
-         * The existing booking page owns the full patient
-         * registration form and its validation.
-         */
-        window.location.href = "admin-bookings.html";
+       function openNewBooking() {
+        const url = new URL(
+            "admin-bookings.html",
+            window.location.href
+        );
+    
+        url.searchParams.set("new", "1");
+        url.searchParams.set("date", toISO(state.selectedDate));
+    
+        window.location.href = url.toString();
     }
 
     function openExistingBooking(id) {
