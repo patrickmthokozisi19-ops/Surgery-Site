@@ -78,3 +78,40 @@ export const updateSpecialist = async ({
 
   return data;
 };
+// ==========================================================
+// CREATE SPECIALIST
+// ==========================================================
+
+export const createSpecialist = async ({
+  practiceId,
+  fullName,
+  specialty,
+  credentials,
+  userSupabase
+}) => {
+  const { data, error } = await userSupabase
+    .from("specialists")
+    .insert({
+      practice_id: practiceId,
+      full_name: fullName,
+      specialty,
+      credentials
+    })
+    .select(`
+      id,
+      user_id,
+      full_name,
+      specialty,
+      credentials,
+      created_at,
+      updated_at
+    `)
+    .single();
+
+  if (error) {
+    console.error("Could not create specialist:", error);
+    throw new Error("Could not register specialist.");
+  }
+
+  return data;
+};
