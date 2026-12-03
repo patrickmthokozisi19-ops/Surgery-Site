@@ -1401,22 +1401,44 @@ function actionButtons(booking) {
             });
         }
         
-        // Check whether another page requested a specific booking.
-        const appointmentId = params.get("edit");
-        
-        if (appointmentId) {
-            // Remove the parameter so refreshing won't reopen the form.
-            params.delete("edit");
-        
-            const newUrl = new URL(window.location.href);
-            newUrl.search = params.toString();
-        
-            window.history.replaceState({}, "", newUrl);
-        
-            // Open the existing booking form with the selected appointment.
-            await openDialog(appointmentId);
-        }
-        
+   // Check whether another page requested a specific booking.
+const appointmentId = params.get("edit");
+const newBooking = params.get("new");
+const requestedDate = params.get("date");
+
+// Editing an existing booking takes priority.
+if (appointmentId) {
+    params.delete("edit");
+
+    const newUrl = new URL(window.location.href);
+    newUrl.search = params.toString();
+
+    window.history.replaceState({}, "", newUrl);
+
+    await openDialog(appointmentId);
+}
+
+// Open a new booking when requested by the calendar.
+else if (newBooking === "1") {
+    params.delete("new");
+    params.delete("date");
+
+    const newUrl = new URL(window.location.href);
+    newUrl.search = params.toString();
+
+    window.history.replaceState({}, "", newUrl);
+
+    // Open the existing registration form.
+    await openDialog();
+
+    // Pre-fill the date selected on the calendar.
+    if (
+        requestedDate &&
+        /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
+    ) {
+        $("bookingDate").value = requestedDate;
+    }
+}
         await loadBookings().catch((error) => {
             toast(`Unable to load bookings: ${error.message}`);
         });
