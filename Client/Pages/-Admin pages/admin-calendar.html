@@ -9,8 +9,7 @@
     </title>
     <link href="../style.css" rel="stylesheet" />
 
-    <!-- to make unauth opening of a page blank as redirecting to loggin-->
-    /* Hide protected content until authentication succeeds. */
+
     <style>
      html:not(.auth-ready) body {
       visibility: hidden;
@@ -168,20 +167,8 @@
                     </select>
                 </label>
                 <label>
-                    Specialist
                     <select id="doctorFilter">
-                        <option value="all">
-                            All specialists
-                        </option>
-                        <option>
-                            Dr. P. Surname
-                        </option>
-                        <option>
-                            Dr. N. Maseko
-                        </option>
-                        <option>
-                            Dr. K. Lewis
-                        </option>
+                        <option value="all">All specialists</option>
                     </select>
                 </label>
             </div>
@@ -428,6 +415,7 @@
         })();
 
     </script>
-</body>
+
+<script type="module" src="./js/admin-calendar.js"></script></body>
 
 </html>
