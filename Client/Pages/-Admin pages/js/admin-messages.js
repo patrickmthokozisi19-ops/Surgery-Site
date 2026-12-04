@@ -1,897 +1,1034 @@
 
 (() => {
     "use strict";
-
-    /* =========================================
-       1. CONFIGURATION
-    ========================================= */
-
+  
+    /* =========================================================
+       PWEB MESSAGES — FRONTEND PROTOTYPE
+       Uses the IDs and classes in admin-messages.html.
+       Messages and attachments are local to this page only.
+    ========================================================= */
+  
     const $ = (id) => document.getElementById(id);
-    const workspace = () =>
-        $("amWorkspace") || document.querySelector(".am-workspace");
-
-    const CHANNELS = {
-        whatsapp: "WhatsApp",
-        sms: "SMS",
-        email: "Email",
-        all: "All available channels"
+  
+    const el = {
+      workspace: $("am-workspace"),
+      conversationList: $("amConversationList"),
+      conversationSearch: $("amConversationSearch"),
+      clearSearch: $("amClearSearch"),
+      listEmpty: $("amListEmpty"),
+  
+      newChat: $("amNewChat"),
+      welcomeNewChat: $("amWelcomeNewChat"),
+      newDialog: $("amNewDialog"),
+      closeNewDialog: $("amCloseNewDialog"),
+      cancelNewDialog: $("amCancelNewDialog"),
+      recipientSearch: $("amRecipientSearch"),
+      recipientResults: $("amRecipientResults"),
+  
+      welcome: $("amWelcome"),
+      activeChat: $("amActiveChat"),
+      backToList: $("amBackToList"),
+      chatAvatar: $("amChatAvatar"),
+      chatName: $("amChatName"),
+      chatSubtitle: $("amChatSubtitle"),
+      searchChat: $("amSearchChat"),
+      chatInfo: $("amChatInfo"),
+      channel: $("amChannel"),
+  
+      messageArea: $("amMessageArea"),
+      messageList: $("amMessageList"),
+      messageInput: $("amMessageInput"),
+      sendMessage: $("amSendMessage"),
+      characterCount: $("amCharacterCount"),
+  
+      attachmentToggle: $("amAttachmentToggle"),
+      attachmentMenu: $("amAttachmentMenu"),
+      imageInput: $("amImageInput"),
+      documentInput: $("amDocumentInput"),
+      fileInput: $("amFileInput"),
+      attachmentPreview: $("amAttachmentPreview"),
+      attachmentItems: $("amAttachmentItems"),
+      clearAttachments: $("amClearAttachments"),
+  
+      emojiToggle: $("amEmojiToggle"),
+      emojiPicker: $("amEmojiPicker"),
+  
+      toast: $("toast")
     };
-
-    const COLORS = ["blue", "green", "purple", "orange", "rose"];
-
+  
+    if (!el.workspace || !el.conversationList || !el.messageList) {
+      console.error("Pweb Messages: required workspace elements were not found.");
+      return;
+    }
+  
+    const MAX_ATTACHMENTS = 5;
+    const MAX_FILE_SIZE = 10 * 1024 * 1024;
+    const MAX_MESSAGE_LENGTH = 10000;
+  
     let activeConversationId = null;
     let activeFilter = "all";
-    let selectedAttachments = [];
-
-    const MAX_FILE_SIZE = 10 * 1024 * 1024;
-    const MAX_ATTACHMENTS = 5;
-
-    /* =========================================
-       2. PLACEHOLDER CONVERSATIONS
-    ========================================= */
-
-    let conversations = [
-        {
-            id: "c1",
-            name: "John Matthews",
-            initials: "JM",
-            type: "patient",
-            subtitle: "Patient",
-            color: "blue",
-            channel: "whatsapp",
-            channels: ["whatsapp", "sms", "email"],
-            unread: 2,
-            updated: "10:42",
-            messages: [
-                {
-                    id: "m1",
-                    direction: "incoming",
-                    sender: "John Matthews",
-                    text: "Good morning. I wanted to ask about my upcoming appointment.",
-                    time: "10:35"
-                },
-                {
-                    id: "m2",
-                    direction: "outgoing",
-                    sender: "Pweb Founder",
-                    text: "Good morning, John. How can we assist you?",
-                    time: "10:38",
-                    status: "Read"
-                },
-                {
-                    id: "m3",
-                    direction: "incoming",
-                    sender: "John Matthews",
-                    text: "Would it be possible to move my appointment to Friday?",
-                    time: "10:42"
-                }
-            ]
-        },
-        {
-            id: "c2",
-            name: "Dr. Robert Williams",
-            initials: "RW",
-            type: "staff",
-            subtitle: "Specialist",
-            color: "green",
-            channel: "email",
-            channels: ["email", "whatsapp"],
-            unread: 0,
-            updated: "09:18",
-            messages: [
-                {
-                    id: "m4",
-                    direction: "incoming",
-                    sender: "Dr. Robert Williams",
-                    text: "I have received the patient report. Thank you.",
-                    time: "09:18"
-                }
-            ]
-        },
-        {
-            id: "c3",
-            name: "Practice Team",
-            initials: "PT",
-            type: "group",
-            subtitle: "Group conversation",
-            color: "purple",
-            channel: "whatsapp",
-            channels: ["whatsapp"],
-            unread: 0,
-            updated: "Yesterday",
-            messages: [
-                {
-                    id: "m5",
-                    direction: "incoming",
-                    sender: "Nurse Sarah",
-                    text: "The staff meeting has been confirmed.",
-                    time: "Yesterday"
-                },
-                {
-                    id: "m6",
-                    direction: "outgoing",
-                    sender: "Pweb Founder",
-                    text: "Thank you. Everyone has been informed.",
-                    time: "Yesterday",
-                    status: "Delivered"
-                }
-            ]
-        },
-        {
-            id: "c4",
-            name: "Sarah Johnson",
-            initials: "SJ",
-            type: "patient",
-            subtitle: "Patient",
-            color: "rose",
-            channel: "sms",
-            channels: ["sms", "email"],
-            unread: 0,
-            updated: "Yesterday",
-            messages: [
-                {
-                    id: "m7",
-                    direction: "incoming",
-                    sender: "Sarah Johnson",
-                    text: "Thank you for the confirmation.",
-                    time: "Yesterday"
-                }
-            ]
-        },
-        {
-            id: "c5",
-            name: "Nurse Sarah",
-            initials: "NS",
-            type: "staff",
-            subtitle: "Practice staff",
-            color: "orange",
-            channel: "whatsapp",
-            channels: ["whatsapp", "sms"],
-            unread: 1,
-            updated: "Monday",
-            messages: [
-                {
-                    id: "m8",
-                    direction: "incoming",
-                    sender: "Nurse Sarah",
-                    text: "Could you please review the updated schedule?",
-                    time: "Monday"
-                }
-            ]
-        }
+    let pendingAttachments = [];
+    let toastTimeout = null;
+  
+    const conversations = [
+      {
+        id: "conversation-1",
+        name: "John Matthews",
+        type: "patient",
+        subtitle: "Patient",
+        initials: "JM",
+        unread: 2,
+        group: false,
+        channel: "pweb",
+        messages: [
+          {
+            id: "m-1",
+            text: "Good morning. I wanted to confirm my appointment.",
+            time: "09:14",
+            outgoing: false,
+            attachments: []
+          },
+          {
+            id: "m-2",
+            text: "Good morning, John. I can help you with that.",
+            time: "09:18",
+            outgoing: true,
+            attachments: []
+          },
+          {
+            id: "m-3",
+            text: "Thank you. Is it still scheduled for tomorrow?",
+            time: "09:21",
+            outgoing: false,
+            attachments: []
+          }
+        ]
+      },
+      {
+        id: "conversation-2",
+        name: "Dr Robert Williams",
+        type: "specialist",
+        subtitle: "Specialist",
+        initials: "RW",
+        unread: 0,
+        group: false,
+        channel: "pweb",
+        messages: [
+          {
+            id: "m-4",
+            text: "The patient records for this afternoon are ready.",
+            time: "Yesterday",
+            outgoing: false,
+            attachments: []
+          },
+          {
+            id: "m-5",
+            text: "Thank you. I will review them before the consultations.",
+            time: "Yesterday",
+            outgoing: true,
+            attachments: []
+          }
+        ]
+      },
+      {
+        id: "conversation-3",
+        name: "Practice Team",
+        type: "group",
+        subtitle: "Group · 4 members",
+        initials: "PT",
+        unread: 1,
+        group: true,
+        channel: "pweb",
+        messages: [
+          {
+            id: "m-6",
+            text: "Please remember to update the weekly schedule.",
+            time: "08:45",
+            outgoing: false,
+            attachments: []
+          }
+        ]
+      },
+      {
+        id: "conversation-4",
+        name: "Sarah Johnson",
+        type: "patient",
+        subtitle: "Patient",
+        initials: "SJ",
+        unread: 0,
+        group: false,
+        channel: "pweb",
+        messages: [
+          {
+            id: "m-7",
+            text: "I have uploaded the requested document.",
+            time: "Monday",
+            outgoing: false,
+            attachments: []
+          }
+        ]
+      },
+      {
+        id: "conversation-5",
+        name: "Nurse Sarah",
+        type: "staff",
+        subtitle: "Practice staff",
+        initials: "NS",
+        unread: 0,
+        group: false,
+        channel: "pweb",
+        messages: [
+          {
+            id: "m-8",
+            text: "The morning patient list has been checked.",
+            time: "Monday",
+            outgoing: false,
+            attachments: []
+          }
+        ]
+      }
     ];
-
-    /* =========================================
-       3. HELPERS
-    ========================================= */
-
-    function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, char => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        })[char]);
-    }
-
-    function getTime() {
-        return new Intl.DateTimeFormat("en-ZA", {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false
-        }).format(new Date());
-    }
-
-    function createId(prefix) {
-        return `${prefix}-${crypto.randomUUID()}`;
-    }
-
-    function getInitials(name) {
-        return name.trim()
-            .split(/\s+/)
-            .slice(0, 2)
-            .map(part => part.charAt(0).toUpperCase())
-            .join("");
-    }
-
-    function getConversation(id) {
-        return conversations.find(item => item.id === id);
-    }
-
-    function getLastMessage(conversation) {
-        return conversation.messages.at(-1);
-    }
-
-    function getPreview(conversation) {
-        const last = getLastMessage(conversation);
-
-        if (!last) return "No messages yet.";
-
-        const attachments = last.attachments ||
-            (last.attachment ? [{ name: last.attachment }] : []);
-
-        if (attachments.length) {
-            return `Attachment: ${attachments.map(file => file.name).join(", ")}`;
-        }
-
-        return last.text || "No message content";
-    }
-
-    function showToast(message, type = "success") {
-        const container = $("toast") || $("adminToastContainer");
-
-        if (!container) {
-            console.info(message);
-            return;
-        }
-
-        const toast = document.createElement("div");
-        toast.className = `am-toast ${type}`;
-        toast.textContent = message;
-
-        container.appendChild(toast);
-
-        window.setTimeout(() => toast.remove(), 3500);
-    }
-
-    function setText(id, value) {
-        const element = $(id);
-        if (element) element.textContent = value;
-    }
-
-    function show(id) {
-        $(id)?.classList.remove("hidden");
-    }
-
-    function hide(id) {
-        $(id)?.classList.add("hidden");
-    }
-
-    function bind(id, event, callback) {
-        $(id)?.addEventListener(event, callback);
-    }
-
-    /* =========================================
-       4. CONVERSATION LIST
-    ========================================= */
-
-    function renderConversations() {
-        const list = $("amConversationList");
-        if (!list) return;
-
-        const search = ($("amConversationSearch")?.value || "")
-            .trim()
-            .toLowerCase();
-
-        const filtered = conversations.filter(conversation => {
-            const matchesSearch =
-                conversation.name.toLowerCase().includes(search) ||
-                getPreview(conversation).toLowerCase().includes(search);
-
-            let matchesFilter = true;
-
-            if (activeFilter === "unread") {
-                matchesFilter = conversation.unread > 0;
-            }
-
-            if (activeFilter === "groups") {
-                matchesFilter = conversation.type === "group";
-            }
-
-            return matchesSearch && matchesFilter;
-        });
-
-        if (!filtered.length) {
-            list.innerHTML = `
-                <div class="am-empty-list">
-                    <h3>No conversations found</h3>
-                    <p>Try another search or filter.</p>
-                </div>
-            `;
-        } else {
-            list.innerHTML = filtered.map(conversation => {
-                const active = conversation.id === activeConversationId;
-                const last = getLastMessage(conversation);
-
-                return `
-                    <button
-                        type="button"
-                        class="am-conversation ${active ? "active" : ""}"
-                        data-conversation-id="${escapeHTML(conversation.id)}"
-                    >
-                        <div class="am-avatar"
-                             data-color="${escapeHTML(conversation.color)}">
-                            ${escapeHTML(conversation.initials)}
-                        </div>
-
-                        <div class="am-conversation-content">
-                            <div class="am-conversation-top">
-                                <span class="am-conversation-name">
-                                    ${escapeHTML(conversation.name)}
-                                </span>
-                                <span class="am-conversation-time">
-                                    ${escapeHTML(conversation.updated)}
-                                </span>
-                            </div>
-
-                            <div class="am-conversation-bottom">
-                                <span class="am-conversation-preview">
-                                    ${last?.direction === "outgoing" ? "You: " : ""}
-                                    ${escapeHTML(getPreview(conversation))}
-                                </span>
-
-                                ${conversation.unread > 0 ? `
-                                    <span class="am-unread-count">
-                                        ${conversation.unread}
-                                    </span>
-                                ` : ""}
-                            </div>
-
-                            <div class="am-conversation-type">
-                                ${escapeHTML(conversation.subtitle)}
-                            </div>
-                        </div>
-                    </button>
-                `;
-            }).join("");
-        }
-
-        updateUnreadCount();
-    }
-
-    function updateUnreadCount() {
-        const unread = conversations.reduce(
-            (total, item) => total + item.unread,
-            0
-        );
-
-        setText("amUnreadCount", unread);
-        setText("amConversationCount", conversations.length);
-    }
-
-    /* =========================================
-       5. OPEN CONVERSATION
-    ========================================= */
-
-    function openConversation(id) {
-        const conversation = getConversation(id);
-        if (!conversation) return;
-
-        activeConversationId = id;
-        conversation.unread = 0;
-
-        hide("amWelcome");
-        show("amActiveChat");
-
-        workspace()?.classList.add("is-chat-open");
-
-        setText("amChatName", conversation.name);
-        setText("amChatSubtitle", conversation.subtitle);
-
-        const avatar = $("amChatAvatar");
-
-        if (avatar) {
-            avatar.textContent = conversation.initials;
-            avatar.dataset.color = conversation.color;
-        }
-
-        const channel = $("amChannel");
-
-        if (channel) channel.value = conversation.channel;
-
-        updateChannelLabel();
-        renderMessages(conversation);
-        renderConversations();
-        renderDetails(conversation);
-    }
-
-    /* =========================================
-       6. MESSAGE DISPLAY
-    ========================================= */
-
-    function renderMessages(conversation) {
-        const area = $("amMessageList");
-        if (!area) return;
-
-        area.innerHTML = `
-            <div class="am-date-divider">
-                <span>Today</span>
+  
+    // Demo recipient directory. Replace with the authenticated API later.
+    const recipients = [
+      {
+        id: "recipient-1",
+        name: "John Matthews",
+        type: "Patient",
+        initials: "JM"
+      },
+      {
+        id: "recipient-2",
+        name: "Dr Robert Williams",
+        type: "Specialist",
+        initials: "RW"
+      },
+      {
+        id: "recipient-3",
+        name: "Sarah Johnson",
+        type: "Patient",
+        initials: "SJ"
+      },
+      {
+        id: "recipient-4",
+        name: "Nurse Sarah",
+        type: "Practice staff",
+        initials: "NS"
+      },
+      {
+        id: "recipient-5",
+        name: "Practice Team",
+        type: "Group",
+        initials: "PT",
+        group: true
+      }
+    ];
+  
+    /* =========================================================
+       HELPERS
+    ========================================================= */
+  
+    const escapeHTML = (value) =>
+      String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      })[character]);
+  
+    const createId = () =>
+      `message-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  
+    const getInitials = (name) =>
+      String(name || "")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0] || "")
+        .join("")
+        .toUpperCase();
+  
+    const getActiveConversation = () =>
+      conversations.find((conversation) =>
+        conversation.id === activeConversationId
+      );
+  
+    const getLastMessage = (conversation) =>
+      conversation.messages[conversation.messages.length - 1] || null;
+  
+    const getPreview = (conversation) => {
+      const message = getLastMessage(conversation);
+  
+      if (!message) return "No messages yet";
+  
+      if (message.text) return message.text;
+  
+      if (message.attachments?.length) {
+        return message.attachments.length === 1
+          ? "Attachment"
+          : `${message.attachments.length} attachments`;
+      }
+  
+      return "No messages yet";
+    };
+  
+    const getLastMessageTime = (conversation) => {
+      const message = getLastMessage(conversation);
+      return message?.time || "";
+    };
+  
+    const showToast = (message) => {
+      if (!el.toast) return;
+  
+      el.toast.textContent = message;
+      el.toast.classList.add("show");
+  
+      clearTimeout(toastTimeout);
+  
+      toastTimeout = setTimeout(() => {
+        el.toast.classList.remove("show");
+      }, 2800);
+    };
+  
+    const closeFloatingMenus = () => {
+      el.attachmentMenu.hidden = true;
+      el.emojiPicker.hidden = true;
+  
+      el.attachmentToggle.setAttribute("aria-expanded", "false");
+      el.emojiToggle.setAttribute("aria-expanded", "false");
+    };
+  
+    const formatFileSize = (bytes) => {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    };
+  
+    const isImage = (file) =>
+      file.type.startsWith("image/");
+  
+    /* =========================================================
+       CONVERSATION LIST
+    ========================================================= */
+  
+    const renderConversations = () => {
+      const searchTerm = el.conversationSearch.value.trim().toLowerCase();
+  
+      let filtered = conversations.filter((conversation) => {
+        const matchesSearch =
+          conversation.name.toLowerCase().includes(searchTerm) ||
+          getPreview(conversation).toLowerCase().includes(searchTerm);
+  
+        const matchesFilter =
+          activeFilter === "all" ||
+          (activeFilter === "unread" && conversation.unread > 0) ||
+          (activeFilter === "groups" && conversation.group);
+  
+        return matchesSearch && matchesFilter;
+      });
+  
+      filtered.sort((a, b) => {
+        const aTime = getLastMessage(a)?.id || "";
+        const bTime = getLastMessage(b)?.id || "";
+        return bTime.localeCompare(aTime);
+      });
+  
+      el.conversationList.innerHTML = "";
+  
+      if (!filtered.length) {
+        el.conversationList.innerHTML = `
+          <div class="am-list-empty">
+            <div class="am-empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"></path>
+              </svg>
             </div>
+            <strong>No conversations found</strong>
+            <p>Try another search or choose a different filter.</p>
+          </div>
         `;
-
-        conversation.messages.forEach(message => {
-            const row = document.createElement("div");
-            row.className = `am-message-row ${message.direction}`;
-
-            const bubble = document.createElement("div");
-            bubble.className = "am-message-bubble";
-
-            if (
-                conversation.type === "group" &&
-                message.direction === "incoming"
-            ) {
-                const sender = document.createElement("div");
-                sender.className = "am-message-sender";
-                sender.textContent = message.sender;
-                bubble.appendChild(sender);
-            }
-
-            const attachments = message.attachments ||
-                (message.attachment ? [{ name: message.attachment }] : []);
-
-            attachments.forEach(file => {
-                const attachment = document.createElement("div");
-                attachment.className = "am-message-attachment";
-                attachment.textContent = `Attached: ${file.name}`;
-                bubble.appendChild(attachment);
-            });
-
-            if (message.text) {
-                const text = document.createElement("div");
-                text.className = "am-message-text";
-                text.textContent = message.text;
-                bubble.appendChild(text);
-            }
-
-            const meta = document.createElement("div");
-            meta.className = "am-message-meta";
-
-            const time = document.createElement("span");
-            time.textContent = message.time;
-            meta.appendChild(time);
-
-            if (message.direction === "outgoing") {
-                const status = document.createElement("span");
-                status.className = "am-message-status";
-                status.textContent = message.status === "Read" ? "✓✓" : "✓";
-                status.title = "Local prototype message";
-                meta.appendChild(status);
-            }
-
-            bubble.appendChild(meta);
-            row.appendChild(bubble);
-            area.appendChild(row);
-        });
-
-        area.scrollTop = area.scrollHeight;
-    }
-
-    /* =========================================
-       7. SEND MESSAGE
-    ========================================= */
-
-    function sendMessage(event) {
-        event.preventDefault();
-
-        const conversation = getConversation(activeConversationId);
-        const input = $("amMessageInput");
-
-        if (!conversation || !input) {
-            showToast("Select a conversation first.", "error");
-            return;
-        }
-
-        const messageText = input.value.trim();
-
-        if (!messageText && selectedAttachments.length === 0) return;
-
-        conversation.messages.push({
-            id: createId("message"),
-            direction: "outgoing",
-            sender: "Pweb Founder",
-            text: messageText,
-            attachments: selectedAttachments.map(file => ({
-                name: file.name,
-                size: file.size,
-                type: file.type
-            })),
-            time: getTime(),
-            status: "Local"
-        });
-
-        conversation.updated = getTime();
-
-        const channel = $("amChannel");
-        if (channel) conversation.channel = channel.value;
-
-        input.value = "";
-        input.style.height = "auto";
-
-        clearAttachments();
-
-        renderMessages(conversation);
-        renderConversations();
-
-        showToast("Message added to the local prototype.");
-    }
-
-    /* =========================================
-       8. CHANNEL SELECTOR
-    ========================================= */
-
-    function updateChannelLabel() {
-        const channel = $("amChannel")?.value;
-        if (!channel) return;
-
-        setText("amChannelLabel", `${CHANNELS[channel]} message`);
-    }
-
-    function changeChannel() {
-        const conversation = getConversation(activeConversationId);
-        if (!conversation) return;
-
-        const channel = $("amChannel").value;
-
-        if (channel !== "all" && !conversation.channels.includes(channel)) {
-            conversation.channels.push(channel);
-        }
-
-        conversation.channel = channel;
-        updateChannelLabel();
-
-        showToast(`Selected ${CHANNELS[channel]} for this conversation.`);
-    }
-
-    /* =========================================
-       9. ATTACHMENTS
-    ========================================= */
-
-    function renderAttachmentPreview() {
-        const preview = $("amAttachmentPreview");
-        const items = $("amAttachmentItems");
-
-        if (!preview || !items) return;
-
-        if (!selectedAttachments.length) {
-            preview.classList.add("hidden");
-            items.innerHTML = "";
-            return;
-        }
-
-        preview.classList.remove("hidden");
-
-        items.innerHTML = selectedAttachments.map((file, index) => `
-            <div class="am-attachment-item">
-                <span>${escapeHTML(file.name)}</span>
-                <button
-                    type="button"
-                    data-remove-attachment="${index}"
-                    aria-label="Remove attachment"
-                >×</button>
-            </div>
-        `).join("");
-    }
-
-    function selectAttachments(event) {
-        const files = Array.from(event.target.files || []);
-
-        for (const file of files) {
-            if (file.size > MAX_FILE_SIZE) {
-                showToast(`${file.name} exceeds the 10 MB limit.`, "error");
-                continue;
-            }
-
-            if (selectedAttachments.length >= MAX_ATTACHMENTS) {
-                showToast("You can attach up to 5 files.", "error");
-                break;
-            }
-
-            const duplicate = selectedAttachments.some(existing =>
-                existing.name === file.name &&
-                existing.size === file.size
-            );
-
-            if (!duplicate) selectedAttachments.push(file);
-        }
-
-        event.target.value = "";
-        renderAttachmentPreview();
-    }
-
-    function clearAttachments() {
-        selectedAttachments = [];
-
-        ["amImageInput", "amDocumentInput", "amFileInput"].forEach(id => {
-            if ($(id)) $(id).value = "";
-        });
-
-        renderAttachmentPreview();
-    }
-
-    /* =========================================
-       10. NEW CONVERSATION
-    ========================================= */
-
-    function openNewMessageModal() {
-        show("amNewDialog");
-        $("amRecipientSearch")?.focus();
-    }
-
-    function closeNewMessageModal() {
-        hide("amNewDialog");
-
-        if ($("amRecipientSearch")) {
-            $("amRecipientSearch").value = "";
-        }
-
-        if ($("amRecipientResults")) {
-            $("amRecipientResults").innerHTML = "";
-        }
-    }
-
-    function createConversation(name, type, channel) {
-        const normalizedType = type === "specialist" ? "staff" : type;
-
-        const exists = conversations.some(conversation =>
-            conversation.name.toLowerCase() === name.toLowerCase() &&
-            conversation.type === normalizedType
+        return;
+      }
+  
+      filtered.forEach((conversation) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "am-conversation";
+        button.dataset.conversationId = conversation.id;
+        button.setAttribute(
+          "aria-label",
+          `Open conversation with ${conversation.name}`
         );
-
-        if (exists) {
-            showToast("A conversation with this name already exists.", "error");
-            return;
+  
+        if (conversation.id === activeConversationId) {
+          button.classList.add("is-selected");
+          button.setAttribute("aria-current", "true");
         }
-
-        const conversation = {
-            id: createId("conversation"),
-            name,
-            initials: getInitials(name),
-            type: normalizedType,
-            subtitle: normalizedType === "patient"
-                ? "Patient"
-                : normalizedType === "group"
-                    ? "Group conversation"
-                    : type === "specialist"
-                        ? "Specialist"
-                        : "Practice staff",
-            color: COLORS[conversations.length % COLORS.length],
-            channel,
-            channels: channel === "all"
-                ? ["whatsapp", "sms", "email"]
-                : [channel],
-            unread: 0,
-            updated: getTime(),
-            messages: []
+  
+        const unreadMarkup = conversation.unread
+          ? `<span class="am-unread-count">${conversation.unread}</span>`
+          : "";
+  
+        button.innerHTML = `
+          <span class="am-avatar" aria-hidden="true">
+            ${escapeHTML(conversation.initials || getInitials(conversation.name))}
+          </span>
+  
+          <span class="am-conversation-content">
+            <span class="am-conversation-top">
+              <span class="am-conversation-name">
+                ${escapeHTML(conversation.name)}
+              </span>
+              <span class="am-conversation-time">
+                ${escapeHTML(getLastMessageTime(conversation))}
+              </span>
+            </span>
+  
+            <span class="am-conversation-bottom">
+              <span class="am-conversation-preview">
+                ${escapeHTML(getPreview(conversation))}
+              </span>
+              ${unreadMarkup}
+            </span>
+          </span>
+        `;
+  
+        el.conversationList.appendChild(button);
+      });
+    };
+  
+    const setActiveFilter = (filter) => {
+      activeFilter = filter;
+  
+      document.querySelectorAll(".am-filter").forEach((button) => {
+        const selected = button.dataset.filter === filter;
+  
+        button.classList.toggle("is-active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+  
+      renderConversations();
+    };
+  
+    /* =========================================================
+       OPEN AND CLOSE CONVERSATIONS
+    ========================================================= */
+  
+    const openConversation = (conversationId) => {
+      const conversation = conversations.find(
+        (item) => item.id === conversationId
+      );
+  
+      if (!conversation) {
+        console.warn("Pweb Messages: conversation not found:", conversationId);
+        return;
+      }
+  
+      activeConversationId = conversation.id;
+      conversation.unread = 0;
+  
+      el.welcome.hidden = true;
+      el.activeChat.hidden = false;
+  
+      el.chatName.textContent = conversation.name;
+      el.chatSubtitle.textContent = conversation.subtitle || conversation.type;
+      el.chatAvatar.textContent =
+        conversation.initials || getInitials(conversation.name);
+  
+      el.channel.value = conversation.channel || "pweb";
+  
+      el.workspace.classList.add("is-chat-open");
+  
+      renderConversations();
+      renderMessages(conversation);
+  
+      closeFloatingMenus();
+      updateComposer();
+  
+      // On smaller screens, the chat fills the workspace.
+      el.messageInput.focus({ preventScroll: true });
+    };
+  
+    const returnToConversationList = () => {
+      el.workspace.classList.remove("is-chat-open");
+      closeFloatingMenus();
+    };
+  
+    /* =========================================================
+       MESSAGE HISTORY
+    ========================================================= */
+  
+    const renderMessages = (conversation) => {
+      el.messageList.innerHTML = "";
+  
+      conversation.messages.forEach((message) => {
+        const row = document.createElement("div");
+        row.className = `am-message-row ${
+          message.outgoing ? "is-outgoing" : "is-incoming"
+        }`;
+  
+        const bubble = document.createElement("div");
+        bubble.className = "am-message-bubble";
+  
+        (message.attachments || []).forEach((attachment) => {
+          const attachmentNode = document.createElement("div");
+          attachmentNode.className = "am-message-attachment";
+  
+          if (attachment.isImage && attachment.previewUrl) {
+            const image = document.createElement("img");
+            image.className = "am-message-image";
+            image.src = attachment.previewUrl;
+            image.alt = attachment.name;
+            image.loading = "lazy";
+            bubble.appendChild(image);
+          } else {
+            attachmentNode.innerHTML = `
+              <span class="am-message-attachment-icon" aria-hidden="true">▤</span>
+              <span class="am-message-attachment-info">
+                <strong>${escapeHTML(attachment.name)}</strong>
+                <span>${escapeHTML(attachment.size)}</span>
+              </span>
+            `;
+            bubble.appendChild(attachmentNode);
+          }
+        });
+  
+        if (message.text) {
+          const text = document.createElement("div");
+          text.className = "am-message-text";
+          text.textContent = message.text;
+          bubble.appendChild(text);
+        }
+  
+        const meta = document.createElement("div");
+        meta.className = "am-message-meta";
+  
+        const time = document.createElement("span");
+        time.textContent = message.time || "";
+  
+        meta.appendChild(time);
+  
+        if (message.outgoing) {
+          const status = document.createElement("span");
+          status.className = "am-message-status";
+          status.textContent = "✓";
+          status.setAttribute("aria-label", "Sent locally");
+          meta.appendChild(status);
+        }
+  
+        bubble.appendChild(meta);
+        row.appendChild(bubble);
+        el.messageList.appendChild(row);
+      });
+  
+      el.messageArea.scrollTop = el.messageArea.scrollHeight;
+    };
+  
+    /* =========================================================
+       MESSAGE COMPOSER
+    ========================================================= */
+  
+    const updateComposer = () => {
+      const text = el.messageInput.value;
+      const hasContent = text.trim().length > 0 || pendingAttachments.length > 0;
+  
+      el.sendMessage.disabled = !hasContent;
+      el.characterCount.textContent =
+        `${text.length} / ${MAX_MESSAGE_LENGTH}`;
+  
+      el.messageInput.style.height = "auto";
+      el.messageInput.style.height =
+        `${Math.min(el.messageInput.scrollHeight, 130)}px`;
+    };
+  
+    const sendMessage = () => {
+      const conversation = getActiveConversation();
+  
+      if (!conversation) {
+        showToast("Select a conversation first.");
+        return;
+      }
+  
+      const text = el.messageInput.value.trim();
+  
+      if (!text && !pendingAttachments.length) return;
+  
+      const now = new Date();
+  
+      const time = now.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+  
+      const message = {
+        id: createId(),
+        text,
+        time,
+        outgoing: true,
+        attachments: pendingAttachments.map((attachment) => ({
+          name: attachment.name,
+          size: attachment.size,
+          isImage: attachment.isImage,
+          previewUrl: attachment.previewUrl
+        }))
+      };
+  
+      conversation.messages.push(message);
+      conversation.channel = el.channel.value;
+  
+      el.messageInput.value = "";
+      pendingAttachments = [];
+  
+      renderAttachmentPreview();
+      renderMessages(conversation);
+      renderConversations();
+      updateComposer();
+  
+      el.messageInput.focus();
+    };
+  
+    /* =========================================================
+       ATTACHMENTS
+    ========================================================= */
+  
+    const addAttachments = (fileList) => {
+      const files = Array.from(fileList || []);
+  
+      if (!files.length) return;
+  
+      for (const file of files) {
+        if (pendingAttachments.length >= MAX_ATTACHMENTS) {
+          showToast(`You can attach up to ${MAX_ATTACHMENTS} files.`);
+          break;
+        }
+  
+        if (file.size > MAX_FILE_SIZE) {
+          showToast(`${file.name} exceeds the 10 MB file limit.`);
+          continue;
+        }
+  
+        const duplicate = pendingAttachments.some((item) =>
+          item.name === file.name && item.sizeBytes === file.size
+        );
+  
+        if (duplicate) continue;
+  
+        const imageFile = isImage(file);
+  
+        pendingAttachments.push({
+          id: createId(),
+          file,
+          name: file.name,
+          size: formatFileSize(file.size),
+          sizeBytes: file.size,
+          isImage: imageFile,
+          previewUrl: imageFile ? URL.createObjectURL(file) : null
+        });
+      }
+  
+      renderAttachmentPreview();
+      updateComposer();
+    };
+  
+    const removeAttachment = (attachmentId) => {
+      const attachment = pendingAttachments.find(
+        (item) => item.id === attachmentId
+      );
+  
+      if (attachment?.previewUrl) {
+        URL.revokeObjectURL(attachment.previewUrl);
+      }
+  
+      pendingAttachments = pendingAttachments.filter(
+        (item) => item.id !== attachmentId
+      );
+  
+      renderAttachmentPreview();
+      updateComposer();
+    };
+  
+    const clearAttachments = () => {
+      pendingAttachments.forEach((attachment) => {
+        if (attachment.previewUrl) {
+          URL.revokeObjectURL(attachment.previewUrl);
+        }
+      });
+  
+      pendingAttachments = [];
+      renderAttachmentPreview();
+      updateComposer();
+    };
+  
+    const renderAttachmentPreview = () => {
+      el.attachmentItems.innerHTML = "";
+      el.attachmentPreview.hidden = pendingAttachments.length === 0;
+  
+      pendingAttachments.forEach((attachment) => {
+        const card = document.createElement("div");
+        card.className = "am-attachment-card";
+  
+        if (attachment.isImage && attachment.previewUrl) {
+          const image = document.createElement("img");
+          image.src = attachment.previewUrl;
+          image.alt = "";
+          card.appendChild(image);
+        } else {
+          const icon = document.createElement("span");
+          icon.className = "am-message-attachment-icon";
+          icon.textContent = "▤";
+          card.appendChild(icon);
+        }
+  
+        const info = document.createElement("div");
+        info.className = "am-attachment-card-info";
+        info.innerHTML = `
+          <strong>${escapeHTML(attachment.name)}</strong>
+          <span>${escapeHTML(attachment.size)}</span>
+        `;
+  
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "am-attachment-remove";
+        remove.dataset.removeAttachment = attachment.id;
+        remove.setAttribute("aria-label", `Remove ${attachment.name}`);
+        remove.textContent = "×";
+  
+        card.append(info, remove);
+        el.attachmentItems.appendChild(card);
+      });
+    };
+  
+    /* =========================================================
+       NEW CONVERSATION
+    ========================================================= */
+  
+    const openNewConversationDialog = () => {
+      closeFloatingMenus();
+  
+      if (!el.newDialog.open) {
+        el.newDialog.showModal();
+      }
+  
+      el.recipientSearch.value = "";
+      renderRecipientResults("");
+      el.recipientSearch.focus();
+    };
+  
+    const closeNewConversationDialog = () => {
+      if (el.newDialog.open) {
+        el.newDialog.close();
+      }
+    };
+  
+    const renderRecipientResults = (searchValue) => {
+      const search = searchValue.trim().toLowerCase();
+  
+      const matches = recipients.filter((recipient) =>
+        recipient.name.toLowerCase().includes(search) ||
+        recipient.type.toLowerCase().includes(search)
+      );
+  
+      el.recipientResults.innerHTML = "";
+  
+      if (!matches.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No matching people found.";
+        el.recipientResults.appendChild(empty);
+        return;
+      }
+  
+      matches.forEach((recipient) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "am-recipient-item";
+        button.dataset.recipientId = recipient.id;
+  
+        button.innerHTML = `
+          <span class="am-avatar" aria-hidden="true">
+            ${escapeHTML(recipient.initials)}
+          </span>
+          <span>
+            <strong>${escapeHTML(recipient.name)}</strong>
+            <small>${escapeHTML(recipient.type)}</small>
+          </span>
+        `;
+  
+        el.recipientResults.appendChild(button);
+      });
+    };
+  
+    const startConversation = (recipientId) => {
+      const recipient = recipients.find(
+        (item) => item.id === recipientId
+      );
+  
+      if (!recipient) return;
+  
+      let conversation = conversations.find((item) =>
+        item.name === recipient.name
+      );
+  
+      if (!conversation) {
+        conversation = {
+          id: createId(),
+          name: recipient.name,
+          type: recipient.group ? "group" : recipient.type.toLowerCase(),
+          subtitle: recipient.group ? "Group" : recipient.type,
+          initials: recipient.initials,
+          unread: 0,
+          group: Boolean(recipient.group),
+          channel: "pweb",
+          messages: []
         };
-
+  
         conversations.unshift(conversation);
-
-        closeNewMessageModal();
-        renderConversations();
-        openConversation(conversation.id);
-
-        showToast("Conversation created in the local prototype.");
-    }
-
-    /* =========================================
-       11. CONVERSATION DETAILS
-    ========================================= */
-
-    function renderDetails(conversation) {
-        const avatar = $("amDetailsAvatar");
-
-        if (avatar) {
-            avatar.textContent = conversation.initials;
-            avatar.dataset.color = conversation.color;
-        }
-
-        setText("amDetailsName", conversation.name);
-        setText("amDetailsType", conversation.subtitle);
-
-        setText(
-            "amDetailsCategory",
-            conversation.type === "group"
-                ? "Group conversation"
-                : conversation.type === "patient"
-                    ? "Patient communication"
-                    : "Practice team"
-        );
-
-        setText(
-            "amDetailsChannels",
-            conversation.channels.map(channel => CHANNELS[channel]).join(", ")
-        );
-    }
-
-    function toggleDetails() {
-        $("amChatInfo")?.classList.toggle("hidden");
-    }
-
-    /* =========================================
-       12. MOBILE NAVIGATION
-    ========================================= */
-
-    function showInbox() {
-        workspace()?.classList.remove("is-chat-open");
-    }
-
-    /* =========================================
-       13. EVENT LISTENERS
-    ========================================= */
-
-    function initializeEvents() {
-
-        bind("amConversationList", "click", event => {
-            const button = event.target.closest("[data-conversation-id]");
-            if (!button) return;
-
-            openConversation(button.dataset.conversationId);
-        });
-
-        bind("amConversationSearch", "input", renderConversations);
-
-        bind("amClearSearch", "click", () => {
-            const search = $("amConversationSearch");
-            if (search) search.value = "";
-            renderConversations();
-        });
-
-        document.querySelectorAll(".am-filter[data-filter]").forEach(button => {
-            button.addEventListener("click", () => {
-                activeFilter = button.dataset.filter;
-
-                document.querySelectorAll(".am-filter").forEach(item => {
-                    item.classList.toggle("active", item === button);
-                });
-
-                renderConversations();
-            });
-        });
-
-        bind("amMessageForm", "submit", sendMessage);
-
-        bind("amSendMessage", "click", () => {
-            $("amMessageForm")?.requestSubmit();
-        });
-
-        bind("amMessageInput", "input", event => {
-            const textarea = event.target;
-            textarea.style.height = "auto";
-            textarea.style.height = `${Math.min(textarea.scrollHeight, 110)}px`;
-        });
-
-        bind("amMessageInput", "keydown", event => {
-            if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                $("amMessageForm")?.requestSubmit();
-            }
-        });
-
-        bind("amChannel", "change", changeChannel);
-        bind("amBackToList", "click", showInbox);
-        bind("amChatInfo", "click", event => {
-            if (event.target.closest("[data-close-details]")) {
-                hide("amChatInfo");
-            }
-        });
-
-        bind("amChatDetails", "click", toggleDetails);
-
-        bind("amNewChat", "click", openNewMessageModal);
-        bind("amWelcomeNewChat", "click", openNewMessageModal);
-
-        bind("amCloseNewDialog", "click", closeNewMessageModal);
-        bind("amCancelNewDialog", "click", closeNewMessageModal);
-
-        bind("amNewDialog", "click", event => {
-            if (event.target === $("amNewDialog")) {
-                closeNewMessageModal();
-            }
-        });
-
-        bind("amRecipientSearch", "input", event => {
-            const name = event.target.value.trim();
-            const results = $("amRecipientResults");
-
-            if (!results) return;
-
-            results.innerHTML = name
-                ? `<button type="button"
-                           data-create-recipient="${escapeHTML(name)}">
-                       Start conversation with ${escapeHTML(name)}
-                   </button>`
-                : "";
-        });
-
-        bind("amRecipientResults", "click", event => {
-            const button = event.target.closest("[data-create-recipient]");
-            if (!button) return;
-
-            const name = button.dataset.createRecipient;
-            const channel = $("amInitialChannel")?.value || "whatsapp";
-            const type = $("amRecipientType")?.value || "patient";
-
-            createConversation(name, type, channel);
-        });
-
-        bind("amAttachmentToggle", "click", () => {
-            $("amAttachmentMenu")?.classList.toggle("hidden");
-        });
-
-        bind("amImageInput", "change", selectAttachments);
-        bind("amDocumentInput", "change", selectAttachments);
-        bind("amFileInput", "change", selectAttachments);
-
-        bind("amAttachmentItems", "click", event => {
-            const button = event.target.closest("[data-remove-attachment]");
-            if (!button) return;
-
-            selectedAttachments.splice(
-                Number(button.dataset.removeAttachment),
-                1
-            );
-
-            renderAttachmentPreview();
-        });
-
-        bind("amClearAttachments", "click", clearAttachments);
-
-        bind("amEmojiToggle", "click", () => {
-            $("amEmojiPicker")?.classList.toggle("hidden");
-        });
-
-        bind("amEmojiPicker", "click", event => {
-            const button = event.target.closest("[data-emoji]");
-            if (!button) return;
-
-            const input = $("amMessageInput");
-            if (!input) return;
-
-            const start = input.selectionStart;
-            const end = input.selectionEnd;
-            const emoji = button.dataset.emoji;
-
-            input.value =
-                input.value.slice(0, start) +
-                emoji +
-                input.value.slice(end);
-
-            input.focus();
-            input.selectionStart = input.selectionEnd =
-                start + emoji.length;
-        });
-
-        document.addEventListener("click", event => {
-            if (
-                !$("amAttachmentToggle")?.contains(event.target) &&
-                !$("amAttachmentMenu")?.contains(event.target)
-            ) {
-                hide("amAttachmentMenu");
-            }
-        });
-
-        document.addEventListener("keydown", event => {
-            if (event.key === "Escape") {
-                closeNewMessageModal();
-                hide("amEmojiPicker");
-                hide("amAttachmentMenu");
-            }
-        });
-    }
-
-    /* =========================================
-       14. INITIALIZATION
-    ========================================= */
-
-    function initialize() {
-        if (!workspace()) {
-            console.error(
-                "Pweb Messages: workspace not found. Check the wrapper class in admin-messages.html."
-            );
-            return;
-        }
-
-        initializeEvents();
-        renderConversations();
-
-        console.info("Pweb Messages prototype initialized.");
-    }
-
+      }
+  
+      closeNewConversationDialog();
+      openConversation(conversation.id);
+    };
+  
+    /* =========================================================
+       EVENT LISTENERS
+    ========================================================= */
+  
+    // IMPORTANT: delegated click handler on the real HTML list element.
+    // It continues working when the list is re-rendered.
+    el.conversationList.addEventListener("click", (event) => {
+      const conversationButton = event.target.closest(
+        "button[data-conversation-id]"
+      );
+  
+      if (!conversationButton || !el.conversationList.contains(conversationButton)) {
+        return;
+      }
+  
+      openConversation(conversationButton.dataset.conversationId);
+    });
+  
+    document.querySelectorAll(".am-filter").forEach((button) => {
+      button.addEventListener("click", () => {
+        setActiveFilter(button.dataset.filter);
+      });
+    });
+  
+    el.conversationSearch.addEventListener("input", renderConversations);
+  
+    el.clearSearch.addEventListener("click", () => {
+      el.conversationSearch.value = "";
+      renderConversations();
+      el.conversationSearch.focus();
+    });
+  
+    el.newChat.addEventListener("click", openNewConversationDialog);
+    el.welcomeNewChat.addEventListener("click", openNewConversationDialog);
+  
+    el.closeNewDialog.addEventListener("click", closeNewConversationDialog);
+    el.cancelNewDialog.addEventListener("click", closeNewConversationDialog);
+  
+    el.newDialog.addEventListener("click", (event) => {
+      if (event.target === el.newDialog) {
+        closeNewConversationDialog();
+      }
+    });
+  
+    el.recipientSearch.addEventListener("input", () => {
+      renderRecipientResults(el.recipientSearch.value);
+    });
+  
+    el.recipientResults.addEventListener("click", (event) => {
+      const recipientButton = event.target.closest(
+        "button[data-recipient-id]"
+      );
+  
+      if (!recipientButton) return;
+  
+      startConversation(recipientButton.dataset.recipientId);
+    });
+  
+    el.backToList.addEventListener("click", returnToConversationList);
+  
+    el.messageInput.addEventListener("input", updateComposer);
+  
+    el.messageInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+  
+    el.sendMessage.addEventListener("click", sendMessage);
+  
+    el.channel.addEventListener("change", () => {
+      const conversation = getActiveConversation();
+  
+      if (conversation) {
+        conversation.channel = el.channel.value;
+      }
+  
+      if (el.channel.value !== "pweb") {
+        showToast("Channel selection is a preview. External delivery is not connected yet.");
+      }
+    });
+  
+    // Attachment menu
+    el.attachmentToggle.addEventListener("click", () => {
+      const opening = el.attachmentMenu.hidden;
+  
+      closeFloatingMenus();
+  
+      el.attachmentMenu.hidden = !opening;
+      el.attachmentToggle.setAttribute("aria-expanded", String(opening));
+    });
+  
+    el.attachmentMenu.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-attachment]");
+      if (!button) return;
+  
+      const type = button.dataset.attachment;
+  
+      closeFloatingMenus();
+  
+      if (type === "image") el.imageInput.click();
+      if (type === "document") el.documentInput.click();
+      if (type === "file") el.fileInput.click();
+    });
+  
+    el.imageInput.addEventListener("change", () => {
+      addAttachments(el.imageInput.files);
+      el.imageInput.value = "";
+    });
+  
+    el.documentInput.addEventListener("change", () => {
+      addAttachments(el.documentInput.files);
+      el.documentInput.value = "";
+    });
+  
+    el.fileInput.addEventListener("change", () => {
+      addAttachments(el.fileInput.files);
+      el.fileInput.value = "";
+    });
+  
+    el.attachmentItems.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-remove-attachment]");
+      if (!button) return;
+  
+      removeAttachment(button.dataset.removeAttachment);
+    });
+  
+    el.clearAttachments.addEventListener("click", clearAttachments);
+  
+    // Emoji picker
+    el.emojiToggle.addEventListener("click", () => {
+      const opening = el.emojiPicker.hidden;
+  
+      closeFloatingMenus();
+  
+      el.emojiPicker.hidden = !opening;
+      el.emojiToggle.setAttribute("aria-expanded", String(opening));
+    });
+  
+    el.emojiPicker.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-emoji]");
+      if (!button) return;
+  
+      const emoji = button.dataset.emoji;
+      const input = el.messageInput;
+  
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+  
+      input.value =
+        input.value.slice(0, start) +
+        emoji +
+        input.value.slice(end);
+  
+      const cursor = start + emoji.length;
+  
+      input.focus();
+      input.setSelectionRange(cursor, cursor);
+  
+      updateComposer();
+      closeFloatingMenus();
+    });
+  
+    // Search inside the currently open conversation.
+    el.searchChat.addEventListener("click", () => {
+      const conversation = getActiveConversation();
+      if (!conversation) return;
+  
+      const term = window.prompt("Search messages in this conversation:");
+      if (term === null || !term.trim()) return;
+  
+      const match = [...el.messageList.querySelectorAll(".am-message-row")]
+        .find((row) => row.textContent.toLowerCase().includes(term.trim().toLowerCase()));
+  
+      if (match) {
+        match.scrollIntoView({ behavior: "smooth", block: "center" });
+        match.classList.add("am-search-match");
+  
+        setTimeout(() => {
+          match.classList.remove("am-search-match");
+        }, 1800);
+      } else {
+        showToast("No matching message found.");
+      }
+    });
+  
+    // Conversation information: placeholder until a real details panel exists.
+    el.chatInfo.addEventListener("click", () => {
+      const conversation = getActiveConversation();
+      if (!conversation) return;
+  
+      showToast(
+        `${conversation.name} · ${conversation.subtitle || conversation.type}`
+      );
+    });
+  
+    // Close floating menus when clicking elsewhere.
+    document.addEventListener("click", (event) => {
+      const insideAttachment =
+        el.attachmentMenu.contains(event.target) ||
+        el.attachmentToggle.contains(event.target);
+  
+      const insideEmoji =
+        el.emojiPicker.contains(event.target) ||
+        el.emojiToggle.contains(event.target);
+  
+      if (!insideAttachment && !insideEmoji) {
+        closeFloatingMenus();
+      }
+    });
+  
+    // Escape closes floating menus.
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeFloatingMenus();
+      }
+    });
+  
+    /* =========================================================
+       INITIALISE
+    ========================================================= */
+  
+    const initialise = () => {
+      renderConversations();
+      updateComposer();
+  
+      el.welcome.hidden = false;
+      el.activeChat.hidden = true;
+  
+      el.workspace.classList.remove("is-chat-open");
+  
+      console.info("Pweb Messages: initialised.");
+    };
+  
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initialize, { once: true });
+      document.addEventListener("DOMContentLoaded", initialise, { once: true });
     } else {
-        initialize();
+      initialise();
     }
-
-})();
+  
+  })();
+  

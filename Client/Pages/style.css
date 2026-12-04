@@ -10814,6 +10814,151 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
     border-color: #334155;
   }
 
+
+  /* =========================================================
+     19. FINAL LAYOUT AND INTERACTION FIXES
+  ========================================================= */
+
+  .am-page.adm-main {
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .am-workspace {
+    display: grid;
+    grid-template-columns: 350px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    border-radius: 0;
+  }
+
+  .am-sidebar,
+  .am-chat {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .am-conversation-list {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+    pointer-events: auto;
+  }
+
+  .am-conversation {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid #F1F5F9;
+    border-radius: 0;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .am-conversation:focus-visible {
+    outline: 3px solid rgba(51, 65, 85, .25);
+    outline-offset: -3px;
+  }
+
+  .am-conversation-content,
+  .am-conversation-top,
+  .am-conversation-bottom {
+    display: flex;
+  }
+
+  .am-conversation-content {
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .am-conversation-top,
+  .am-conversation-bottom {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .am-active-chat {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .am-message-area {
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .am-message-list {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .am-message-row {
+    min-width: 0;
+  }
+
+  .am-search-match .am-message-bubble {
+    outline: 2px solid #94A3B8;
+    outline-offset: 3px;
+  }
+
+  .am-attachment-menu[hidden],
+  .am-emoji-picker[hidden],
+  .am-attachment-preview[hidden],
+  .am-active-chat[hidden],
+  .am-welcome[hidden] {
+    display: none !important;
+  }
+
+  @media (max-width: 760px) {
+    .am-workspace {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      max-height: 100%;
+    }
+
+    .am-workspace.is-chat-open .am-sidebar {
+      display: none;
+    }
+
+    .am-workspace.is-chat-open .am-chat {
+      display: flex;
+    }
+
+    .am-sidebar {
+      width: 100%;
+      height: 100%;
+    }
+
+    .am-chat {
+      width: 100%;
+      height: 100%;
+    }
+  }
 }
 
 
