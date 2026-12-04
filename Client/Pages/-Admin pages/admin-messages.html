@@ -815,6 +815,46 @@
           autocomplete="off"
         >
 
+        <div class="am-recipient-filters" aria-label="Filter recipients">
+
+            <button
+              class="am-recipient-filter is-active"
+              data-recipient-filter="all"
+              type="button"
+              aria-pressed="true"
+            >
+              All
+            </button>
+          
+            <button
+              class="am-recipient-filter"
+              data-recipient-filter="patients"
+              type="button"
+              aria-pressed="false"
+            >
+              Patients
+            </button>
+          
+            <button
+              class="am-recipient-filter"
+              data-recipient-filter="staff"
+              type="button"
+              aria-pressed="false"
+            >
+              Staff
+            </button>
+          
+            <button
+              class="am-recipient-filter"
+              data-recipient-filter="groups"
+              type="button"
+              aria-pressed="false"
+            >
+              Groups
+            </button>
+          
+          </div>
+          
         <div
           class="am-recipient-results"
           id="amRecipientResults"

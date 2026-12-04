@@ -10429,21 +10429,7 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
      16. NEW CONVERSATION DIALOG
   ========================================================= */
 
-  .am-dialog {
-    width: min(460px, calc(100% - 32px));
-    max-height: min(620px, calc(100% - 32px));
-    padding: 0;
-    border: 1px solid var(--am-border);
-    border-radius: 12px;
-    background: white;
-    color: var(--am-ink);
-    box-shadow: 0 24px 80px rgba(15, 23, 42, .2);
-  }
 
-  .am-dialog::backdrop {
-    background: rgba(15, 23, 42, .38);
-    backdrop-filter: blur(4px);
-  }
 
   .am-dialog-header {
     display: flex;
@@ -10815,17 +10801,41 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
   }
 
 
+
   /* =========================================================
-     19. FINAL LAYOUT AND INTERACTION FIXES
+     19. FIXED MESSAGES VIEWPORT AND WORKSPACE
   ========================================================= */
 
-  .am-page.adm-main {
+  /*
+   * The admin navigation remains outside this page.
+   * The Messages main area occupies the remaining viewport.
+   * Its internal panels own their own scrolling.
+   */
+  html:has(.am-page),
+  body:has(.am-page) {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body:has(.am-page) {
+    margin: 0;
+  }
+
+  .adm-main.am-page {
     display: block;
     width: 100%;
     max-width: none;
+    height: calc(100dvh - var(--adm-header-height, 72px));
     min-width: 0;
+    min-height: 0;
     margin: 0;
     padding: 0;
+    overflow: hidden;
+  }
+
+  .am-page {
+    height: calc(100dvh - var(--adm-header-height, 72px));
+    min-height: 0;
     overflow: hidden;
   }
 
@@ -10838,23 +10848,31 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
     min-width: 0;
     min-height: 0;
     max-height: 100%;
+    overflow: hidden;
     border-radius: 0;
   }
 
   .am-sidebar,
   .am-chat {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     min-height: 0;
     height: 100%;
+    overflow: hidden;
   }
 
   .am-conversation-list {
     position: relative;
     z-index: 1;
     display: block;
+    flex: 1 1 auto;
     width: 100%;
     min-width: 0;
+    min-height: 0;
     overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     pointer-events: auto;
   }
 
@@ -10863,8 +10881,11 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
     -webkit-appearance: none;
     position: relative;
     z-index: 1;
+    display: flex;
+    align-items: center;
     width: 100%;
     min-width: 0;
+    min-height: 76px;
     margin: 0;
     border: 0;
     border-bottom: 1px solid #F1F5F9;
@@ -10881,36 +10902,52 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
     outline-offset: -3px;
   }
 
-  .am-conversation-content,
+  .am-conversation-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+
   .am-conversation-top,
   .am-conversation-bottom {
     display: flex;
-  }
-
-  .am-conversation-content {
-    flex-direction: column;
-    flex: 1;
-  }
-
-  .am-conversation-top,
-  .am-conversation-bottom {
+    align-items: center;
+    justify-content: space-between;
     width: 100%;
     min-width: 0;
   }
 
   .am-active-chat {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
     width: 100%;
     height: 100%;
     min-width: 0;
     min-height: 0;
+    overflow: hidden;
+  }
+
+  .am-chat-header,
+  .am-channel-bar,
+  .am-composer-area {
+    flex-shrink: 0;
   }
 
   .am-message-area {
+    flex: 1 1 auto;
     min-width: 0;
+    min-height: 0;
     overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .am-message-list {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
     width: 100%;
     min-width: 0;
   }
@@ -10932,13 +10969,191 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
     display: none !important;
   }
 
-  @media (max-width: 760px) {
+
+  /* =========================================================
+     20. NEW MESSAGE DIALOG — NATIVE MODAL
+  ========================================================= */
+
+  /*
+   * .am-dialog is a native <dialog> element.
+   * It is not the full-screen overlay: the browser supplies
+   * the overlay through ::backdrop.
+   *
+   * Closed dialogs stay hidden. showModal() adds [open],
+   * which activates the centred flex layout below.
+   */
+  dialog.am-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+
+    display: none;
+    flex-direction: column;
+
+    width: min(460px, calc(100vw - 32px));
+    max-width: 460px;
+    max-height: min(620px, calc(100dvh - 32px));
+    min-height: 0;
+
+    margin: auto;
+    padding: 0;
+
+    overflow: hidden;
+    border: 1px solid var(--am-border, #E2E8F0);
+    border-radius: 12px;
+
+    background: var(--am-white, #FFFFFF);
+    color: var(--am-ink, #172033);
+
+    box-shadow:
+      0 24px 80px rgba(15, 23, 42, .20),
+      0 4px 14px rgba(15, 23, 42, .08);
+  }
+
+  dialog.am-dialog[open] {
+    display: flex;
+  }
+
+  dialog.am-dialog:not([open]) {
+    display: none !important;
+  }
+
+  dialog.am-dialog::backdrop {
+    background: rgba(15, 23, 42, .42);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+  }
+
+  .am-dialog-header {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 23px 24px 18px;
+    border-bottom: 1px solid var(--am-border);
+    background: var(--am-white);
+  }
+
+  .am-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 22px 24px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--am-white);
+  }
+
+  .am-dialog-footer {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    padding: 13px 24px;
+    border-top: 1px solid var(--am-border);
+    background: var(--am-white);
+  }
+
+  .am-recipient-results {
+    max-height: none;
+    min-height: 0;
+    margin-top: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+
+  /* =========================================================
+     21. RECIPIENT FILTERS
+  ========================================================= */
+
+  .am-recipient-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-top: 14px;
+  }
+
+  .am-recipient-filter {
+    min-height: 30px;
+    padding: 0 13px;
+    border: 1px solid var(--am-border);
+    border-radius: 6px;
+    background: var(--am-white);
+    color: var(--am-muted);
+    font-size: 10px;
+    font-weight: 600;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+
+  .am-recipient-filter:hover {
+    background: var(--am-bg);
+    color: var(--am-ink);
+  }
+
+  .am-recipient-filter.is-active {
+    border-color: #CBD5E1;
+    background: #F1F5F9;
+    color: var(--am-primary);
+  }
+
+
+  /* =========================================================
+     22. RESPONSIVE WORKSPACE AND DIALOG
+  ========================================================= */
+
+  @media (max-width: 1000px) {
     .am-workspace {
+      grid-template-columns: 310px minmax(0, 1fr);
+    }
+
+    .am-message-area {
+      padding-inline: 20px;
+    }
+
+    .am-sidebar-header {
+      padding-inline: 16px;
+    }
+
+    .am-new-chat {
+      padding-inline: 9px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .adm-main.am-page,
+    .am-page {
+      height: calc(100dvh - var(--adm-header-height, 72px));
+      min-height: 0;
+    }
+
+    .am-workspace {
+      position: relative;
       display: block;
       width: 100%;
       height: 100%;
       min-height: 0;
       max-height: 100%;
+      border-radius: 0;
+    }
+
+    .am-sidebar {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      border-right: 0;
+    }
+
+    .am-chat {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: none;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: #F8FAFC;
     }
 
     .am-workspace.is-chat-open .am-sidebar {
@@ -10949,17 +11164,256 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
       display: flex;
     }
 
-    .am-sidebar {
-      width: 100%;
-      height: 100%;
+    .am-back-btn {
+      display: grid;
     }
 
-    .am-chat {
-      width: 100%;
-      height: 100%;
+    .am-sidebar-header {
+      padding-top: 19px;
+    }
+
+    .am-message-area {
+      padding: 18px 13px;
+    }
+
+    .am-message-bubble {
+      max-width: 88%;
+    }
+
+    .am-composer-area {
+      padding: 10px 10px 8px;
+    }
+
+    .am-chat-header {
+      min-height: 67px;
+      padding: 10px 12px;
+      gap: 8px;
+    }
+
+    .am-channel-bar {
+      padding-inline: 12px;
+    }
+
+    .am-composer-footer {
+      font-size: 8px;
+    }
+
+    dialog.am-dialog {
+      width: calc(100vw - 28px);
+      max-width: none;
+      max-height: calc(100dvh - 28px);
+      border-radius: 12px;
+    }
+
+    .am-dialog-header {
+      padding: 19px 18px 15px;
+    }
+
+    .am-dialog-body {
+      padding: 18px;
+    }
+
+    .am-dialog-footer {
+      padding: 12px 18px;
     }
   }
+
+  @media (max-width: 420px) {
+    .am-sidebar-header {
+      flex-wrap: wrap;
+    }
+
+    .am-sidebar-header > div {
+      flex: 1;
+    }
+
+    .am-new-chat {
+      min-height: 35px;
+      font-size: 10px;
+    }
+
+    .am-chat-actions {
+      gap: 0;
+    }
+
+    .am-chat-actions button {
+      width: 30px;
+      height: 30px;
+    }
+
+    .am-channel-label {
+      font-size: 9px;
+    }
+
+    .am-channel-bar select {
+      max-width: 145px;
+      font-size: 9px;
+    }
+
+    .am-tool-btn {
+      width: 29px;
+      height: 32px;
+    }
+
+    .am-send-btn {
+      width: 34px;
+      height: 34px;
+    }
+
+    .am-attachment-card {
+      width: 100%;
+    }
+  }
+
+
+  /* =========================================================
+     23. DARK THEME — DIALOG AND RECIPIENT FILTERS
+  ========================================================= */
+
+  html[data-theme="dark"] dialog.am-dialog {
+    background: #172033;
+    color: #E2E8F0;
+    border-color: #334155;
+  }
+
+  html[data-theme="dark"] .am-dialog-header,
+  html[data-theme="dark"] .am-dialog-body,
+  html[data-theme="dark"] .am-dialog-footer {
+    background: #172033;
+  }
+
+  html[data-theme="dark"] .am-recipient-filter {
+    background: #1E293B;
+    border-color: #334155;
+    color: #94A3B8;
+  }
+
+  html[data-theme="dark"] .am-recipient-filter.is-active {
+    background: #263449;
+    color: #E2E8F0;
+  }
+
+
+  /* =========================================================
+     24. REDUCED MOTION
+  ========================================================= */
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog.am-dialog {
+      animation: none;
+    }
+  }
+
+/* =========================================================
+   FINAL FIX — VIEWPORT HEIGHT AND MESSAGE COMPOSER
+========================================================= */
+
+/* Let the navigation use its natural height */
+html:has(.am-page) {
+  height: 100%;
+  overflow: hidden;
 }
+
+body:has(.am-page) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* Keep navigation at its natural height */
+body:has(.am-page) > .adm-doc-nav {
+  flex: 0 0 auto;
+}
+
+/* Messages takes all remaining space */
+body:has(.am-page) > .adm-main.am-page {
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Workspace fills the remaining area */
+.am-page > .am-workspace {
+  display: grid;
+  grid-template-columns: 350px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+/* Chat must have a constrained height */
+.am-workspace > .am-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Active conversation occupies available chat space */
+.am-chat > .am-active-chat {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Keep header, channel bar and composer visible */
+.am-active-chat > .am-chat-header,
+.am-active-chat > .am-channel-bar,
+.am-active-chat > .am-composer-area {
+  flex: 0 0 auto;
+}
+
+/* Only message history scrolls */
+.am-active-chat > .am-message-area {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Composer stays within the available chat height */
+.am-active-chat > .am-composer-area {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+/* Preserve mobile layout */
+@media (max-width: 760px) {
+  body:has(.am-page) > .adm-main.am-page {
+    flex: 1 1 0;
+    height: auto;
+  }
+
+  .am-page > .am-workspace {
+    display: block;
+    position: relative;
+  }
+}
+}
+
 
 
 @layer AdminReports {

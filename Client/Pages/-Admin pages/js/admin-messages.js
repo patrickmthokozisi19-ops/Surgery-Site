@@ -56,7 +56,23 @@
       toast: $("toast")
     };
   
-    if (!el.workspace || !el.conversationList || !el.messageList) {
+    const requiredIds = [
+      "am-workspace",
+      "amConversationList",
+      "amMessageList"
+    ];
+    
+    console.table(
+      requiredIds.map((id) => ({
+        id,
+        found: Boolean(document.getElementById(id))
+      }))
+    );
+    
+    console.log("Current page:", window.location.href);
+    console.log("Document state:", document.readyState);
+    
+    if (requiredIds.some((id) => !document.getElementById(id))) {
       console.error("Pweb Messages: required workspace elements were not found.");
       return;
     }
@@ -67,6 +83,7 @@
   
     let activeConversationId = null;
     let activeFilter = "all";
+    let activeRecipientFilter = "all";
     let pendingAttachments = [];
     let toastTimeout = null;
   
@@ -719,44 +736,72 @@
       if (el.newDialog.open) {
         el.newDialog.close();
       }
-    };
+      activeRecipientFilter = "all";
+
+      document.querySelectorAll(".am-recipient-filter").forEach((button) => {
+        const selected = button.dataset.recipientFilter === "all";
+      
+        button.classList.toggle("is-active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      }); };
   
-    const renderRecipientResults = (searchValue) => {
-      const search = searchValue.trim().toLowerCase();
+   
+const renderRecipientResults = (searchValue) => {
+    const search = searchValue.trim().toLowerCase();
   
-      const matches = recipients.filter((recipient) =>
+    const matches = recipients.filter((recipient) => {
+      const matchesSearch =
         recipient.name.toLowerCase().includes(search) ||
-        recipient.type.toLowerCase().includes(search)
-      );
+        recipient.type.toLowerCase().includes(search);
   
-      el.recipientResults.innerHTML = "";
+      let matchesFilter = true;
   
-      if (!matches.length) {
-        const empty = document.createElement("p");
-        empty.textContent = "No matching people found.";
-        el.recipientResults.appendChild(empty);
-        return;
+      if (activeRecipientFilter === "patients") {
+        matchesFilter = recipient.type.toLowerCase() === "patient";
       }
   
-      matches.forEach((recipient) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "am-recipient-item";
-        button.dataset.recipientId = recipient.id;
+      if (activeRecipientFilter === "staff") {
+        matchesFilter = ["specialist", "practice staff", "staff"]
+          .includes(recipient.type.toLowerCase());
+      }
   
-        button.innerHTML = `
-          <span class="am-avatar" aria-hidden="true">
-            ${escapeHTML(recipient.initials)}
-          </span>
-          <span>
-            <strong>${escapeHTML(recipient.name)}</strong>
-            <small>${escapeHTML(recipient.type)}</small>
-          </span>
-        `;
+      if (activeRecipientFilter === "groups") {
+        matchesFilter = recipient.group === true ||
+          recipient.type.toLowerCase() === "group";
+      }
   
-        el.recipientResults.appendChild(button);
-      });
-    };
+      return matchesSearch && matchesFilter;
+    });
+  
+    el.recipientResults.innerHTML = "";
+  
+    if (!matches.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No matching recipients found.";
+      el.recipientResults.appendChild(empty);
+      return;
+    }
+  
+    matches.forEach((recipient) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "am-recipient-item";
+      button.dataset.recipientId = recipient.id;
+  
+      button.innerHTML = `
+        <span class="am-avatar" aria-hidden="true">
+          ${escapeHTML(recipient.initials)}
+        </span>
+        <span>
+          <strong>${escapeHTML(recipient.name)}</strong>
+          <small>${escapeHTML(recipient.type)}</small>
+        </span>
+      `;
+  
+      el.recipientResults.appendChild(button);
+    });
+  };
+  
   
     const startConversation = (recipientId) => {
       const recipient = recipients.find(
@@ -846,7 +891,21 @@
   
       startConversation(recipientButton.dataset.recipientId);
     });
-  
+    document.querySelectorAll(".am-recipient-filter").forEach((button) => {
+        button.addEventListener("click", () => {
+          activeRecipientFilter = button.dataset.recipientFilter;
+      
+          document.querySelectorAll(".am-recipient-filter").forEach((filter) => {
+            const selected =
+              filter.dataset.recipientFilter === activeRecipientFilter;
+      
+            filter.classList.toggle("is-active", selected);
+            filter.setAttribute("aria-pressed", String(selected));
+          });
+      
+          renderRecipientResults(el.recipientSearch.value);
+        });
+      });
     el.backToList.addEventListener("click", returnToConversationList);
   
     el.messageInput.addEventListener("input", updateComposer);
