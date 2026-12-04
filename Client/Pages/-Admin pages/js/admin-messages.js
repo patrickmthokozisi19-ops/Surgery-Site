@@ -3,12 +3,12 @@
     "use strict";
 
     /* =========================================
-       CONFIGURATION
+       1. CONFIGURATION
     ========================================= */
 
     const $ = (id) => document.getElementById(id);
-
-    const workspace = document.querySelector(".am-workspace");
+    const workspace = () =>
+        $("amWorkspace") || document.querySelector(".am-workspace");
 
     const CHANNELS = {
         whatsapp: "WhatsApp",
@@ -21,11 +21,14 @@
 
     let activeConversationId = null;
     let activeFilter = "all";
-    let selectedAttachment = null;
+    let selectedAttachments = [];
+
+    const MAX_FILE_SIZE = 10 * 1024 * 1024;
+    const MAX_ATTACHMENTS = 5;
 
     /* =========================================
-       PROTOTYPE DATA
-       ========================================= */
+       2. PLACEHOLDER CONVERSATIONS
+    ========================================= */
 
     let conversations = [
         {
@@ -159,11 +162,11 @@
     ];
 
     /* =========================================
-       HELPERS
+       3. HELPERS
     ========================================= */
 
     function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
             "&": "&amp;",
             "<": "&lt;",
             ">": "&gt;",
@@ -180,27 +183,24 @@
         }).format(new Date());
     }
 
-    function showToast(message, type = "success") {
-        const container = $("adminToastContainer");
-        if (!container) return;
+    function createId(prefix) {
+        return `${prefix}-${crypto.randomUUID()}`;
+    }
 
-        const toast = document.createElement("div");
-        toast.className = `am-toast ${type}`;
-        toast.textContent = message;
-
-        container.appendChild(toast);
-
-        window.setTimeout(() => {
-            toast.remove();
-        }, 3500);
+    function getInitials(name) {
+        return name.trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map(part => part.charAt(0).toUpperCase())
+            .join("");
     }
 
     function getConversation(id) {
-        return conversations.find((conversation) => conversation.id === id);
+        return conversations.find(item => item.id === id);
     }
 
     function getLastMessage(conversation) {
-        return conversation.messages[conversation.messages.length - 1];
+        return conversation.messages.at(-1);
     }
 
     function getPreview(conversation) {
@@ -208,33 +208,63 @@
 
         if (!last) return "No messages yet.";
 
-        return last.attachment
-            ? `Attachment: ${last.attachment}`
-            : last.text;
+        const attachments = last.attachments ||
+            (last.attachment ? [{ name: last.attachment }] : []);
+
+        if (attachments.length) {
+            return `Attachment: ${attachments.map(file => file.name).join(", ")}`;
+        }
+
+        return last.text || "No message content";
     }
 
-    function getInitials(name) {
-        return name
-            .trim()
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((part) => part.charAt(0).toUpperCase())
-            .join("");
+    function showToast(message, type = "success") {
+        const container = $("toast") || $("adminToastContainer");
+
+        if (!container) {
+            console.info(message);
+            return;
+        }
+
+        const toast = document.createElement("div");
+        toast.className = `am-toast ${type}`;
+        toast.textContent = message;
+
+        container.appendChild(toast);
+
+        window.setTimeout(() => toast.remove(), 3500);
     }
 
-    function createId(prefix) {
-        return `${prefix}-${crypto.randomUUID()}`;
+    function setText(id, value) {
+        const element = $(id);
+        if (element) element.textContent = value;
+    }
+
+    function show(id) {
+        $(id)?.classList.remove("hidden");
+    }
+
+    function hide(id) {
+        $(id)?.classList.add("hidden");
+    }
+
+    function bind(id, event, callback) {
+        $(id)?.addEventListener(event, callback);
     }
 
     /* =========================================
-       CONVERSATION LIST
+       4. CONVERSATION LIST
     ========================================= */
 
     function renderConversations() {
-        const list = $("conversationList");
-        const search = $("conversationSearch").value.trim().toLowerCase();
+        const list = $("amConversationList");
+        if (!list) return;
 
-        let filtered = conversations.filter((conversation) => {
+        const search = ($("amConversationSearch")?.value || "")
+            .trim()
+            .toLowerCase();
+
+        const filtered = conversations.filter(conversation => {
             const matchesSearch =
                 conversation.name.toLowerCase().includes(search) ||
                 getPreview(conversation).toLowerCase().includes(search);
@@ -245,22 +275,12 @@
                 matchesFilter = conversation.unread > 0;
             }
 
-            if (activeFilter === "patients") {
-                matchesFilter = conversation.type === "patient";
-            }
-
             if (activeFilter === "groups") {
                 matchesFilter = conversation.type === "group";
             }
 
-            if (activeFilter === "staff") {
-                matchesFilter = conversation.type === "staff";
-            }
-
             return matchesSearch && matchesFilter;
         });
-
-        $("conversationCount").textContent = conversations.length;
 
         if (!filtered.length) {
             list.innerHTML = `
@@ -269,58 +289,69 @@
                     <p>Try another search or filter.</p>
                 </div>
             `;
-            return;
+        } else {
+            list.innerHTML = filtered.map(conversation => {
+                const active = conversation.id === activeConversationId;
+                const last = getLastMessage(conversation);
+
+                return `
+                    <button
+                        type="button"
+                        class="am-conversation ${active ? "active" : ""}"
+                        data-conversation-id="${escapeHTML(conversation.id)}"
+                    >
+                        <div class="am-avatar"
+                             data-color="${escapeHTML(conversation.color)}">
+                            ${escapeHTML(conversation.initials)}
+                        </div>
+
+                        <div class="am-conversation-content">
+                            <div class="am-conversation-top">
+                                <span class="am-conversation-name">
+                                    ${escapeHTML(conversation.name)}
+                                </span>
+                                <span class="am-conversation-time">
+                                    ${escapeHTML(conversation.updated)}
+                                </span>
+                            </div>
+
+                            <div class="am-conversation-bottom">
+                                <span class="am-conversation-preview">
+                                    ${last?.direction === "outgoing" ? "You: " : ""}
+                                    ${escapeHTML(getPreview(conversation))}
+                                </span>
+
+                                ${conversation.unread > 0 ? `
+                                    <span class="am-unread-count">
+                                        ${conversation.unread}
+                                    </span>
+                                ` : ""}
+                            </div>
+
+                            <div class="am-conversation-type">
+                                ${escapeHTML(conversation.subtitle)}
+                            </div>
+                        </div>
+                    </button>
+                `;
+            }).join("");
         }
 
-        list.innerHTML = filtered.map((conversation) => {
-            const active = conversation.id === activeConversationId;
-            const last = getLastMessage(conversation);
+        updateUnreadCount();
+    }
 
-            return `
-                <button
-                    type="button"
-                    class="am-conversation ${active ? "active" : ""}"
-                    data-conversation-id="${escapeHTML(conversation.id)}"
-                >
-                    <div class="am-avatar" data-color="${escapeHTML(conversation.color)}">
-                        ${escapeHTML(conversation.initials)}
-                    </div>
+    function updateUnreadCount() {
+        const unread = conversations.reduce(
+            (total, item) => total + item.unread,
+            0
+        );
 
-                    <div class="am-conversation-content">
-                        <div class="am-conversation-top">
-                            <span class="am-conversation-name">
-                                ${escapeHTML(conversation.name)}
-                            </span>
-
-                            <span class="am-conversation-time">
-                                ${escapeHTML(conversation.updated)}
-                            </span>
-                        </div>
-
-                        <div class="am-conversation-bottom">
-                            <span class="am-conversation-preview">
-                                ${last?.direction === "outgoing" ? "You: " : ""}
-                                ${escapeHTML(getPreview(conversation))}
-                            </span>
-
-                            ${conversation.unread > 0 ? `
-                                <span class="am-unread-count">
-                                    ${conversation.unread}
-                                </span>
-                            ` : ""}
-                        </div>
-
-                        <div class="am-conversation-type">
-                            ${escapeHTML(conversation.subtitle)}
-                        </div>
-                    </div>
-                </button>
-            `;
-        }).join("");
+        setText("amUnreadCount", unread);
+        setText("amConversationCount", conversations.length);
     }
 
     /* =========================================
-       OPEN CONVERSATION
+       5. OPEN CONVERSATION
     ========================================= */
 
     function openConversation(id) {
@@ -330,18 +361,24 @@
         activeConversationId = id;
         conversation.unread = 0;
 
-        $("chatWelcomeState").classList.add("hidden");
-        $("activeChat").classList.remove("hidden");
+        hide("amWelcome");
+        show("amActiveChat");
 
-        workspace.classList.add("am-chat-open");
+        workspace()?.classList.add("is-chat-open");
 
-        $("chatContactName").textContent = conversation.name;
-        $("chatContactInfo").textContent = conversation.subtitle;
+        setText("amChatName", conversation.name);
+        setText("amChatSubtitle", conversation.subtitle);
 
-        $("chatContactAvatar").textContent = conversation.initials;
-        $("chatContactAvatar").dataset.color = conversation.color;
+        const avatar = $("amChatAvatar");
 
-        $("messageChannel").value = conversation.channel;
+        if (avatar) {
+            avatar.textContent = conversation.initials;
+            avatar.dataset.color = conversation.color;
+        }
+
+        const channel = $("amChannel");
+
+        if (channel) channel.value = conversation.channel;
 
         updateChannelLabel();
         renderMessages(conversation);
@@ -350,11 +387,12 @@
     }
 
     /* =========================================
-       MESSAGE DISPLAY
+       6. MESSAGE DISPLAY
     ========================================= */
 
     function renderMessages(conversation) {
-        const area = $("chatMessages");
+        const area = $("amMessageList");
+        if (!area) return;
 
         area.innerHTML = `
             <div class="am-date-divider">
@@ -362,27 +400,32 @@
             </div>
         `;
 
-        conversation.messages.forEach((message) => {
+        conversation.messages.forEach(message => {
             const row = document.createElement("div");
             row.className = `am-message-row ${message.direction}`;
 
             const bubble = document.createElement("div");
             bubble.className = "am-message-bubble";
 
-            if (conversation.type === "group" &&
-                message.direction === "incoming") {
+            if (
+                conversation.type === "group" &&
+                message.direction === "incoming"
+            ) {
                 const sender = document.createElement("div");
                 sender.className = "am-message-sender";
                 sender.textContent = message.sender;
                 bubble.appendChild(sender);
             }
 
-            if (message.attachment) {
+            const attachments = message.attachments ||
+                (message.attachment ? [{ name: message.attachment }] : []);
+
+            attachments.forEach(file => {
                 const attachment = document.createElement("div");
                 attachment.className = "am-message-attachment";
-                attachment.textContent = `Attached: ${message.attachment}`;
+                attachment.textContent = `Attached: ${file.name}`;
                 bubble.appendChild(attachment);
-            }
+            });
 
             if (message.text) {
                 const text = document.createElement("div");
@@ -402,7 +445,7 @@
                 const status = document.createElement("span");
                 status.className = "am-message-status";
                 status.textContent = message.status === "Read" ? "✓✓" : "✓";
-                status.title = message.status || "Local prototype message";
+                status.title = "Local prototype message";
                 meta.appendChild(status);
             }
 
@@ -415,69 +458,70 @@
     }
 
     /* =========================================
-       SEND MESSAGE
+       7. SEND MESSAGE
     ========================================= */
 
     function sendMessage(event) {
         event.preventDefault();
 
         const conversation = getConversation(activeConversationId);
-        const input = $("messageInput");
+        const input = $("amMessageInput");
 
-        if (!conversation) {
+        if (!conversation || !input) {
             showToast("Select a conversation first.", "error");
             return;
         }
 
         const messageText = input.value.trim();
 
-        if (!messageText && !selectedAttachment) {
-            return;
-        }
+        if (!messageText && selectedAttachments.length === 0) return;
 
-        const message = {
+        conversation.messages.push({
             id: createId("message"),
             direction: "outgoing",
             sender: "Pweb Founder",
             text: messageText,
-            attachment: selectedAttachment?.name || null,
+            attachments: selectedAttachments.map(file => ({
+                name: file.name,
+                size: file.size,
+                type: file.type
+            })),
             time: getTime(),
             status: "Local"
-        };
+        });
 
-        conversation.messages.push(message);
-        conversation.updated = message.time;
-        conversation.channel = $("messageChannel").value;
+        conversation.updated = getTime();
+
+        const channel = $("amChannel");
+        if (channel) conversation.channel = channel.value;
 
         input.value = "";
         input.style.height = "auto";
 
-        clearAttachment();
+        clearAttachments();
 
         renderMessages(conversation);
         renderConversations();
 
-        showToast("Message added to the local conversation.");
-
-        // No external message is sent in this frontend prototype.
+        showToast("Message added to the local prototype.");
     }
 
     /* =========================================
-       CHANNEL SELECTOR
+       8. CHANNEL SELECTOR
     ========================================= */
 
     function updateChannelLabel() {
-        const channel = $("messageChannel").value;
+        const channel = $("amChannel")?.value;
+        if (!channel) return;
 
-        $("composerChannelLabel").textContent =
-            `${CHANNELS[channel]} message`;
+        setText("amChannelLabel", `${CHANNELS[channel]} message`);
     }
 
     function changeChannel() {
         const conversation = getConversation(activeConversationId);
         if (!conversation) return;
 
-        const channel = $("messageChannel").value;
+        const channel = $("amChannel").value;
 
         if (channel !== "all" && !conversation.channels.includes(channel)) {
             conversation.channels.push(channel);
@@ -490,84 +534,101 @@
     }
 
     /* =========================================
-       ATTACHMENTS
+       9. ATTACHMENTS
     ========================================= */
 
-    function clearAttachment() {
-        selectedAttachment = null;
-        $("messageAttachment").value = "";
+    function renderAttachmentPreview() {
+        const preview = $("amAttachmentPreview");
+        const items = $("amAttachmentItems");
 
-        $("attachmentPreview").classList.add("hidden");
-        $("attachmentName").textContent = "";
-    }
+        if (!preview || !items) return;
 
-    function selectAttachment(event) {
-        const file = event.target.files?.[0];
-        if (!file) return;
-
-        const MAX_FILE_SIZE = 10 * 1024 * 1024;
-
-        if (file.size > MAX_FILE_SIZE) {
-            clearAttachment();
-            showToast("File must be 10 MB or smaller.", "error");
+        if (!selectedAttachments.length) {
+            preview.classList.add("hidden");
+            items.innerHTML = "";
             return;
         }
 
-        selectedAttachment = file;
+        preview.classList.remove("hidden");
 
-        $("attachmentName").textContent =
-            `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+        items.innerHTML = selectedAttachments.map((file, index) => `
+            <div class="am-attachment-item">
+                <span>${escapeHTML(file.name)}</span>
+                <button
+                    type="button"
+                    data-remove-attachment="${index}"
+                    aria-label="Remove attachment"
+                >×</button>
+            </div>
+        `).join("");
+    }
 
-        $("attachmentPreview").classList.remove("hidden");
+    function selectAttachments(event) {
+        const files = Array.from(event.target.files || []);
+
+        for (const file of files) {
+            if (file.size > MAX_FILE_SIZE) {
+                showToast(`${file.name} exceeds the 10 MB limit.`, "error");
+                continue;
+            }
+
+            if (selectedAttachments.length >= MAX_ATTACHMENTS) {
+                showToast("You can attach up to 5 files.", "error");
+                break;
+            }
+
+            const duplicate = selectedAttachments.some(existing =>
+                existing.name === file.name &&
+                existing.size === file.size
+            );
+
+            if (!duplicate) selectedAttachments.push(file);
+        }
+
+        event.target.value = "";
+        renderAttachmentPreview();
+    }
+
+    function clearAttachments() {
+        selectedAttachments = [];
+
+        ["amImageInput", "amDocumentInput", "amFileInput"].forEach(id => {
+            if ($(id)) $(id).value = "";
+        });
+
+        renderAttachmentPreview();
     }
 
     /* =========================================
-       NEW CONVERSATION
+       10. NEW CONVERSATION
     ========================================= */
 
     function openNewMessageModal() {
-        $("newMessageModal").classList.remove("hidden");
-        $("recipientSearch").focus();
+        show("amNewDialog");
+        $("amRecipientSearch")?.focus();
     }
 
     function closeNewMessageModal() {
-        $("newMessageModal").classList.add("hidden");
-        $("newConversationForm").reset();
-        updateRecipientFields();
-    }
+        hide("amNewDialog");
 
-    function updateRecipientFields() {
-        const type = $("recipientType").value;
-        const isGroup = type === "group";
-
-        $("groupDescriptionField").classList.toggle("hidden", !isGroup);
-
-        $("recipientLabel").textContent = isGroup
-            ? "Group name"
-            : "Recipient name";
-
-        $("recipientSearch").placeholder = isGroup
-            ? "Enter group name..."
-            : "Enter recipient name...";
-    }
-
-    function createConversation(event) {
-        event.preventDefault();
-
-        const type = $("recipientType").value;
-        const name = $("recipientSearch").value.trim();
-        const channel = $("initialChannel").value;
-
-        if (!name) {
-            showToast("Enter a conversation name.", "error");
-            return;
+        if ($("amRecipientSearch")) {
+            $("amRecipientSearch").value = "";
         }
 
-        if (conversations.some(
-            (conversation) =>
-                conversation.name.toLowerCase() === name.toLowerCase() &&
-                conversation.type === (type === "specialist" ? "staff" : type)
-        )) {
+        if ($("amRecipientResults")) {
+            $("amRecipientResults").innerHTML = "";
+        }
+    }
+
+    function createConversation(name, type, channel) {
+        const normalizedType = type === "specialist" ? "staff" : type;
+
+        const exists = conversations.some(conversation =>
+            conversation.name.toLowerCase() === name.toLowerCase() &&
+            conversation.type === normalizedType
+        );
+
+        if (exists) {
             showToast("A conversation with this name already exists.", "error");
             return;
         }
@@ -576,12 +637,14 @@
             id: createId("conversation"),
             name,
             initials: getInitials(name),
-            type: type === "specialist" ? "staff" : type,
-            subtitle: type === "patient"
+            type: normalizedType,
+            subtitle: normalizedType === "patient"
                 ? "Patient"
-                : type === "specialist"
-                    ? "Specialist"
-                    : "Group conversation",
+                : normalizedType === "group"
+                    ? "Group conversation"
+                    : type === "specialist"
+                        ? "Specialist"
+                        : "Practice staff",
             color: COLORS[conversations.length % COLORS.length],
             channel,
             channels: channel === "all"
@@ -602,145 +665,233 @@
     }
 
     /* =========================================
-       CONVERSATION DETAILS
+       11. CONVERSATION DETAILS
     ========================================= */
 
     function renderDetails(conversation) {
-        $("detailsAvatar").textContent = conversation.initials;
-        $("detailsName").textContent = conversation.name;
-        $("detailsType").textContent = conversation.subtitle;
+        const avatar = $("amDetailsAvatar");
 
-        $("detailsCategory").textContent =
+        if (avatar) {
+            avatar.textContent = conversation.initials;
+            avatar.dataset.color = conversation.color;
+        }
+
+        setText("amDetailsName", conversation.name);
+        setText("amDetailsType", conversation.subtitle);
+
+        setText(
+            "amDetailsCategory",
             conversation.type === "group"
                 ? "Group conversation"
                 : conversation.type === "patient"
                     ? "Patient communication"
-                    : "Practice team";
+                    : "Practice team"
+        );
 
-        $("detailsChannels").textContent =
-            conversation.channels.map((channel) => CHANNELS[channel]).join(", ");
+        setText(
+            "amDetailsChannels",
+            conversation.channels.map(channel => CHANNELS[channel]).join(", ")
+        );
     }
 
     function toggleDetails() {
-        const panel = $("conversationDetails");
-        panel.classList.toggle("hidden");
+        $("amChatInfo")?.classList.toggle("hidden");
     }
 
     /* =========================================
-       MOBILE NAVIGATION
+       12. MOBILE NAVIGATION
     ========================================= */
 
     function showInbox() {
-        workspace.classList.remove("am-chat-open");
+        workspace()?.classList.remove("is-chat-open");
     }
 
     /* =========================================
-       EVENT LISTENERS
+       13. EVENT LISTENERS
     ========================================= */
 
-    $("conversationList").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-conversation-id]");
-        if (!button) return;
+    function initializeEvents() {
 
-        openConversation(button.dataset.conversationId);
-    });
+        bind("amConversationList", "click", event => {
+            const button = event.target.closest("[data-conversation-id]");
+            if (!button) return;
 
-    $("conversationSearch").addEventListener("input", renderConversations);
-
-    $("conversationFilters").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-filter]");
-        if (!button) return;
-
-        activeFilter = button.dataset.filter;
-
-        document.querySelectorAll(".am-filters button").forEach((item) => {
-            item.classList.toggle("active", item === button);
+            openConversation(button.dataset.conversationId);
         });
 
-        renderConversations();
-    });
+        bind("amConversationSearch", "input", renderConversations);
 
-    $("messageForm").addEventListener("submit", sendMessage);
+        bind("amClearSearch", "click", () => {
+            const search = $("amConversationSearch");
+            if (search) search.value = "";
+            renderConversations();
+        });
 
-    $("messageChannel").addEventListener("change", changeChannel);
+        document.querySelectorAll(".am-filter[data-filter]").forEach(button => {
+            button.addEventListener("click", () => {
+                activeFilter = button.dataset.filter;
 
-    $("messageInput").addEventListener("input", (event) => {
-        const textarea = event.target;
+                document.querySelectorAll(".am-filter").forEach(item => {
+                    item.classList.toggle("active", item === button);
+                });
 
-        textarea.style.height = "auto";
-        textarea.style.height = `${Math.min(textarea.scrollHeight, 110)}px`;
-    });
+                renderConversations();
+            });
+        });
 
-    $("messageInput").addEventListener("keydown", (event) => {
-        if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            $("messageForm").requestSubmit();
-        }
-    });
+        bind("amMessageForm", "submit", sendMessage);
 
-    $("attachmentButton").addEventListener("click", () => {
-        $("messageAttachment").click();
-    });
+        bind("amSendMessage", "click", () => {
+            $("amMessageForm")?.requestSubmit();
+        });
 
-    $("messageAttachment").addEventListener("change", selectAttachment);
+        bind("amMessageInput", "input", event => {
+            const textarea = event.target;
+            textarea.style.height = "auto";
+            textarea.style.height = `${Math.min(textarea.scrollHeight, 110)}px`;
+        });
 
-    $("removeAttachment").addEventListener("click", clearAttachment);
+        bind("amMessageInput", "keydown", event => {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                $("amMessageForm")?.requestSubmit();
+            }
+        });
 
-    $("newMessageButton").addEventListener("click", openNewMessageModal);
-    $("welcomeNewMessageButton").addEventListener("click", openNewMessageModal);
+        bind("amChannel", "change", changeChannel);
+        bind("amBackToList", "click", showInbox);
+        bind("amChatInfo", "click", event => {
+            if (event.target.closest("[data-close-details]")) {
+                hide("amChatInfo");
+            }
+        });
 
-    $("closeMessageModal").addEventListener("click", closeNewMessageModal);
-    $("cancelNewConversation").addEventListener("click", closeNewMessageModal);
+        bind("amChatDetails", "click", toggleDetails);
 
-    $("newMessageModal").addEventListener("click", (event) => {
-        if (event.target === $("newMessageModal")) {
-            closeNewMessageModal();
-        }
-    });
+        bind("amNewChat", "click", openNewMessageModal);
+        bind("amWelcomeNewChat", "click", openNewMessageModal);
 
-    $("newConversationForm").addEventListener("submit", createConversation);
+        bind("amCloseNewDialog", "click", closeNewMessageModal);
+        bind("amCancelNewDialog", "click", closeNewMessageModal);
 
-    $("recipientType").addEventListener("change", updateRecipientFields);
+        bind("amNewDialog", "click", event => {
+            if (event.target === $("amNewDialog")) {
+                closeNewMessageModal();
+            }
+        });
 
-    $("chatBackButton").addEventListener("click", showInbox);
+        bind("amRecipientSearch", "input", event => {
+            const name = event.target.value.trim();
+            const results = $("amRecipientResults");
 
-    $("chatDetailsButton").addEventListener("click", toggleDetails);
+            if (!results) return;
 
-    $("closeDetails").addEventListener("click", () => {
-        $("conversationDetails").classList.add("hidden");
-    });
+            results.innerHTML = name
+                ? `<button type="button"
+                           data-create-recipient="${escapeHTML(name)}">
+                       Start conversation with ${escapeHTML(name)}
+                   </button>`
+                : "";
+        });
 
-    $("chatMoreButton").addEventListener("click", () => {
-        showToast("Additional conversation actions will be added later.");
-    });
+        bind("amRecipientResults", "click", event => {
+            const button = event.target.closest("[data-create-recipient]");
+            if (!button) return;
 
-    $("conversationOptionsButton").addEventListener("click", () => {
-        showToast("Inbox options will be added later.");
-    });
+            const name = button.dataset.createRecipient;
+            const channel = $("amInitialChannel")?.value || "whatsapp";
+            const type = $("amRecipientType")?.value || "patient";
 
-    $("mobileMenuButton")?.addEventListener("click", () => {
-        $("adminSidebar")?.classList.toggle("open");
-    });
+            createConversation(name, type, channel);
+        });
 
-    document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-            closeNewMessageModal();
-            $("conversationDetails").classList.add("hidden");
-        }
-    });
+        bind("amAttachmentToggle", "click", () => {
+            $("amAttachmentMenu")?.classList.toggle("hidden");
+        });
+
+        bind("amImageInput", "change", selectAttachments);
+        bind("amDocumentInput", "change", selectAttachments);
+        bind("amFileInput", "change", selectAttachments);
+
+        bind("amAttachmentItems", "click", event => {
+            const button = event.target.closest("[data-remove-attachment]");
+            if (!button) return;
+
+            selectedAttachments.splice(
+                Number(button.dataset.removeAttachment),
+                1
+            );
+
+            renderAttachmentPreview();
+        });
+
+        bind("amClearAttachments", "click", clearAttachments);
+
+        bind("amEmojiToggle", "click", () => {
+            $("amEmojiPicker")?.classList.toggle("hidden");
+        });
+
+        bind("amEmojiPicker", "click", event => {
+            const button = event.target.closest("[data-emoji]");
+            if (!button) return;
+
+            const input = $("amMessageInput");
+            if (!input) return;
+
+            const start = input.selectionStart;
+            const end = input.selectionEnd;
+            const emoji = button.dataset.emoji;
+
+            input.value =
+                input.value.slice(0, start) +
+                emoji +
+                input.value.slice(end);
+
+            input.focus();
+            input.selectionStart = input.selectionEnd =
+                start + emoji.length;
+        });
+
+        document.addEventListener("click", event => {
+            if (
+                !$("amAttachmentToggle")?.contains(event.target) &&
+                !$("amAttachmentMenu")?.contains(event.target)
+            ) {
+                hide("amAttachmentMenu");
+            }
+        });
+
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                closeNewMessageModal();
+                hide("amEmojiPicker");
+                hide("amAttachmentMenu");
+            }
+        });
+    }
 
     /* =========================================
-       INITIALIZATION
+       14. INITIALIZATION
     ========================================= */
 
     function initialize() {
-        updateRecipientFields();
+        if (!workspace()) {
+            console.error(
+                "Pweb Messages: workspace not found. Check the wrapper class in admin-messages.html."
+            );
+            return;
+        }
+
+        initializeEvents();
         renderConversations();
 
-        // Sample data is intentionally in-memory only.
-        // Backend integration will replace this data source.
+        console.info("Pweb Messages prototype initialized.");
     }
 
-    initialize();
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initialize, { once: true });
+    } else {
+        initialize();
+    }
 
 })();

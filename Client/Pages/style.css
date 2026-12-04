@@ -9320,10 +9320,16 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
     --am-green-soft: #EAF7F0;
 
     width: 100%;
-    max-width: 1500px;
-    margin-inline: auto;
-    padding-top: 26px;
-    padding-bottom: 24px;
+    max-width: none;
+
+    /* Fill the available area below the admin navigation */
+    height: calc(100dvh - var(--adm-header-height, 72px));
+    min-height: 0;
+
+    margin: 0;
+    padding: 0;
+
+    overflow: hidden;
     color: var(--am-ink);
   }
 
@@ -10569,6 +10575,15 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
   /* =========================================================
      17. MOBILE RESPONSIVENESS
   ========================================================= */
+  /* =========================================================
+     17. RESPONSIVE LAYOUT
+  ========================================================= */
+
+  /* Workspace fills the entire Messages page */
+  .am-workspace {
+    height: 100%;
+    min-height: 0;
+  }
 
   @media (max-width: 1000px) {
 
@@ -10594,21 +10609,23 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
   @media (max-width: 760px) {
 
     .am-page {
-      padding-top: 12px;
-      padding-bottom: 12px;
+      height: calc(100dvh - var(--adm-header-height, 72px));
+      min-height: 0;
     }
 
     .am-workspace {
       position: relative;
       display: block;
-      height: calc(100dvh - 145px);
-      min-height: 500px;
-      border-radius: 9px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      border-radius: 0;
     }
 
     .am-sidebar {
       width: 100%;
       height: 100%;
+      min-height: 0;
       border-right: 0;
     }
 
@@ -10619,6 +10636,7 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
       display: none;
       width: 100%;
       height: 100%;
+      min-height: 0;
       background: #F8FAFC;
     }
 
@@ -10715,8 +10733,6 @@ body:has(#bookingDialog[open])::-webkit-scrollbar {
     }
 
   }
-
-
   /* =========================================================
      18. DARK THEME
   ========================================================= */
