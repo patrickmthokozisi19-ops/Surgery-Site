@@ -1,728 +1,857 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
- <head>
-  <meta charset="utf-8"/>
-  <meta content="width=device-width,initial-scale=1" name="viewport"/>
-  <title>
-   Admin Workspace | Pweb
-  </title>
-  <link href="../style.css" rel="stylesheet"/>
-<!-- to make unauth opening of a page blank as redirecting to loggin-->
-/* Hide protected content until authentication succeeds. */
-<style>
- html:not(.auth-ready) body {
-  visibility: hidden;
-}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 
-/* Reveal protected content after authentication. */
+  <title>Messages | Pweb Administration</title>
 
-html.auth-ready body {
-  visibility: visible;
-} 
-</style>
+  <!-- Existing global styles -->
+  <link href="../style.css" rel="stylesheet">
 
-
-  <script type="module" src="./js/admin-auth.js"></script> 
-  
-  <script defer>
-  const savedTheme = localStorage.getItem("pweb_theme");
-
-  const systemDark = window.matchMedia(
-    "(prefers-color-scheme: dark)"
-  ).matches;
-
-  document.documentElement.dataset.theme =
-    savedTheme === "light" || savedTheme === "dark"
-      ? savedTheme
-      : systemDark ? "dark" : "light";
-  </script>
-
- </head>
-
-
- <body class="dw dw-light adm">
-
-  <a class="skip visibly-hidden" href="#main">
-   Skip to content
-  </a>
-
-  <header class="nav nav-slim dw-nav adm-doc-nav">
- <div class="tNav">
-  <a class="Emegerncy_contact" href="tel:+27000000000">
-   <img alt="" src="../assets/phone-calling-rounded-svgrepo-com.svg"/>
-   <span class="number">
-    Reception desk: 000 000 0000
-   </span>
-  </a>
-  <div class="t-nav-btns">
-   <div class="seach-box">
-      <img alt="" class="search-icon" src="../public/search-finder-magnifying-glass-svgrepo-com.svg"/>
-      <span class="searchtext">
-       Search patients
-      </span>
-      <input aria-label="Search patients or bookings" class="searchPlaceHolder" placeholder="Search patients or bookings" type="search"/>
-      <img alt="Close search" class="close_searchBtn" src="../public/cancel-close-delete-svgrepo-com.svg"/>
-     </div>
-   <div class="Pweb_login">
-    <a class="login" href="logout.html">
-     <img alt="" class="login-icon" src="../public/account-avatar-person-svgrepo-com.svg"/>
-     <span class="loginText">
-      Sign out
-     </span>
-    </a>
-   </div>
-  </div>
- </div>
-
-   <div class="bNav">
-
- <a class="logoNbackBtn" href="index.html">
-
-      <img
-        src="../public/back-arrow-navigation-svgrepo-com.svg"
-        alt=""
-        class="backToHome"
-      >
-
-      <div class="logo">
-        <img
-          src="../src/ThePwebLogo.png"
-          alt="Pweb"
-          class="logoPGN"
-        >
-      </div>
-
-    </a>
-    <button aria-controls="dw-nav-links" aria-expanded="false" aria-label="Open menu" class="burger" type="button">
-     <span>
-     </span>
-     <span>
-     </span>
-     <span>
-     </span>
-    </button>
-    <nav aria-label="Admin workspace" class="bnavLinks" id="dw-nav-links">
-     <a aria-current="page" class="is-current" href="admin-home.html">
-      Home
-     </a>
-     <a href="admin-calendar.html">
-      Calendar
-     </a>
-     <a href="admin-bookings.html">
-      Bookings
-     </a>
-     <a href="admin-patients.html">
-      Patients
-     </a>
-     <a href="admin-specialists.html">
-      Specialists
-     </a>
-     <a href="admin-messages.html">
-      Messages
-     </a>
-     <a href="admin-reports.html">
-      Reports
-     </a>
-     <a href="admin-settings.html">
-      Settings
-     </a>
-     <a class="navBtn" href="admin-bookings.html">
-      New booking
-     </a>
-    </nav>
-   </div>
-  </header>
-  <main class="adm-main" id="main">
-   <section class="adm-intro">
-    <div>
-     <div class="eyebrow">
-      <span class="pulse">
-      </span>
-      PRACTICE OVERVIEW
-      <span id="todayDate">
-      </span>
-     </div>
-     <h1>
-      Good morning, Admin
-      <span class="dot">
-       .
-      </span>
-     </h1>
-     <p>
-      Manage your practice, appointments and specialist schedules from one place.
-     </p>
-    </div>
-    <div class="adm-actions">
-     <button class="btn btn-outline" id="exportBtn">
-      &darr; Export bookings
-     </button>
-     <button class="btn btn-primary" id="newBooking">
-      ＋ New booking
-     </button>
-    </div>
-   </section>
-   <section aria-label="Practice statistics" class="adm-metrics">
-    <article class="metric">
-     <div class="metric-top">
-      <span>
-       Today's appointments
-      </span>
-      <span class="metric-icon">
-       ▦
-      </span>
-     </div>
-     <strong>
-      28
-     </strong>
-     <div class="metric-bottom">
-      <span class="positive">
-       &nearrow; 12%
-      </span>
-      vs. last week
-     </div>
-    </article>
-    <article class="metric">
-     <div class="metric-top">
-      <span>
-       Pending requests
-      </span>
-      <span class="metric-icon">
-       ◷
-      </span>
-     </div>
-     <strong id="pendingCount">
-      06
-     </strong>
-     <div class="metric-bottom">
-      <span class="amber">
-       ● Needs attention
-      </span>
-     </div>
-    </article>
-    <article class="metric">
-     <div class="metric-top">
-      <span>
-       Specialists on duty
-      </span>
-      <span class="metric-icon">
-       ♙
-      </span>
-     </div>
-     <strong>
-      08
-      <span class="denom">
-       / 11
-      </span>
-     </strong>
-     <div class="metric-bottom">
-      <span class="positive">
-       ● 8 available
-      </span>
-      today
-     </div>
-    </article>
-    <article class="metric">
-     <div class="metric-top">
-      <span>
-       Checked-in patients
-      </span>
-      <span class="metric-icon">
-       &checkmark;
-      </span>
-     </div>
-     <strong id="checkedCount">
-      14
-     </strong>
-     <div class="metric-bottom">
-      of 28 appointments
-     </div>
-    </article>
-   </section>
-   <section class="adm-columns">
-    <article class="panel bookings">
-     <div class="panel-head">
-      <div>
-       <div class="eyebrow">
-        LIVE OPERATIONS
-       </div>
-       <h2>
-        Today's bookings
-       </h2>
-       <p>
-        Review arrivals, appointment status and schedules.
-       </p>
-      </div>
-      <a href="admin-bookings.html">
-       View all &nearrow;
-      </a>
-     </div>
-     <div class="table-scroll">
-      <table>
-       <thead>
-        <tr>
-         <th>
-          Patient
-         </th>
-         <th>
-          Specialist
-         </th>
-         <th>
-          Time
-         </th>
-         <th>
-          Status
-         </th>
-         <th>
-          Action
-         </th>
-        </tr>
-       </thead>
-       <tbody id="bookingRows">
-        <tr>
-         <td>
-          <strong>
-           T. Mokoena
-          </strong>
-          <small>
-           Follow-up
-          </small>
-         </td>
-         <td>
-          Dr. P. Surname
-         </td>
-         <td>
-          08:30
-         </td>
-         <td>
-          <span class="status checked">
-           Checked in
-          </span>
-         </td>
-         <td>
-          <button class="text-btn" disabled="">
-           Done
-          </button>
-         </td>
-        </tr>
-        <tr>
-         <td>
-          <strong>
-           S. Khumalo
-          </strong>
-          <small>
-           Consultation
-          </small>
-         </td>
-         <td>
-          Dr. P. Surname
-         </td>
-         <td>
-          09:15
-         </td>
-         <td>
-          <span class="status confirmed">
-           Confirmed
-          </span>
-         </td>
-         <td>
-          <button class="text-btn checkin">
-           Check in
-          </button>
-         </td>
-        </tr>
-        <tr>
-         <td>
-          <strong>
-           R. Adams
-          </strong>
-          <small>
-           Assessment
-          </small>
-         </td>
-         <td>
-          Dr. P. Surname
-         </td>
-         <td>
-          10:00
-         </td>
-         <td>
-          <span class="status confirmed">
-           Confirmed
-          </span>
-         </td>
-         <td>
-          <button class="text-btn checkin">
-           Check in
-          </button>
-         </td>
-        </tr>
-        <tr>
-         <td>
-          <strong>
-           M. van der Merwe
-          </strong>
-          <small>
-           Results review
-          </small>
-         </td>
-         <td>
-          Dr. P. Surname
-         </td>
-         <td>
-          10:45
-         </td>
-         <td>
-          <span class="status pending">
-           Pending
-          </span>
-         </td>
-         <td>
-          <button class="text-btn confirm">
-           Confirm
-          </button>
-         </td>
-        </tr>
-        <tr>
-         <td>
-          <strong>
-           C. Jacobs
-          </strong>
-          <small>
-           Wound review
-          </small>
-         </td>
-         <td>
-          Dr. P. Surname
-         </td>
-         <td>
-          14:30
-         </td>
-         <td>
-          <span class="status pending">
-           Pending
-          </span>
-         </td>
-         <td>
-          <button class="text-btn confirm">
-           Confirm
-          </button>
-         </td>
-        </tr>
-       </tbody>
-      </table>
-     </div>
-    </article>
-    <aside class="panel side-panel">
-     <div class="panel-head">
-      <div>
-       <div class="eyebrow">
-        INBOX
-       </div>
-       <h2>
-        Needs attention
-       </h2>
-      </div>
-      <span class="count">
-       3 new
-      </span>
-     </div>
-     <div class="attention-item">
-      <span class="attention-icon amber-bg">
-       ◷
-      </span>
-      <div>
-       <strong>
-        Booking requests
-       </strong>
-       <p>
-        6 appointments awaiting confirmation
-       </p>
-       <a href="admin-bookings.html">
-        Review requests &rarr;
-       </a>
-      </div>
-     </div>
-     <div class="attention-item">
-      <span class="attention-icon blue-bg">
-       ▤
-      </span>
-      <div>
-       <strong>
-        Schedule changes
-       </strong>
-       <p>
-        2 specialist availability updates
-       </p>
-       <a href="admin-specialists.html">
-        View schedules &rarr;
-       </a>
-      </div>
-     </div>
-     <div class="attention-item">
-      <span class="attention-icon green-bg">
-       &checkmark;
-      </span>
-      <div>
-       <strong>
-        Patient registrations
-       </strong>
-       <p>
-        3 new profiles need verification
-       </p>
-       <a href="admin-patients.html">
-        Review profiles &rarr;
-       </a>
-      </div>
-     </div>
-    </aside>
-   </section>
-   <section class="adm-columns bottom">
-    <article class="panel">
-     <div class="panel-head">
-      <div>
-       <div class="eyebrow">
-        STAFF AVAILABILITY
-       </div>
-       <h2>
-        Specialist schedules
-       </h2>
-      </div>
-      <a href="admin-specialists.html">
-       Manage &nearrow;
-      </a>
-     </div>
-     <div class="staff-list">
-      <div class="staff">
-       <span class="staff-avatar">
-        PS
-       </span>
-       <div>
-        <strong>
-         Dr. P. Surname
-        </strong>
-        <small>
-         General surgery
-        </small>
-       </div>
-       <span class="status checked">
-        On duty
-       </span>
-      </div>
-      <div class="staff">
-       <span class="staff-avatar">
-        NM
-       </span>
-       <div>
-        <strong>
-         Dr. N. Maseko
-        </strong>
-        <small>
-         Orthopaedics
-        </small>
-       </div>
-       <span class="status checked">
-        On duty
-       </span>
-      </div>
-      <div class="staff">
-       <span class="staff-avatar">
-        KL
-       </span>
-       <div>
-        <strong>
-         Dr. K. Lewis
-        </strong>
-        <small>
-         ENT
-        </small>
-       </div>
-       <span class="status pending">
-        In theatre
-       </span>
-      </div>
-     </div>
-    </article>
-    <article class="panel quick">
-     <div class="panel-head">
-      <div>
-       <div class="eyebrow">
-        SHORTCUTS
-       </div>
-       <h2>
-        Quick actions
-       </h2>
-      </div>
-     </div>
-     <div class="quick-grid">
-      <a href="admin-bookings.html">
-       <span>
-        ▦
-       </span>
-       <strong>
-        Manage bookings
-       </strong>
-       <small>
-        Appointments &amp; requests
-       </small>
-      </a>
-      <a href="admin-calendar.html">
-       <span>
-        ▦
-       </span>
-       <strong>
-        Practice calendar
-       </strong>
-       <small>
-        Daily and weekly schedule
-       </small>
-      </a>
-      <a href="admin-patients.html">
-       <span>
-        ♙
-       </span>
-       <strong>
-        Patient records
-       </strong>
-       <small>
-        Registration &amp; profiles
-       </small>
-      </a>
-      <a href="admin-specialists.html">
-       <span>
-        ◷
-       </span>
-       <strong>
-        Staff schedules
-       </strong>
-       <small>
-        Availability &amp; shifts
-       </small>
-      </a>
-      <a href="admin-reports.html">
-       <span>
-        &nearrow;
-       </span>
-       <strong>
-        Practice reports
-       </strong>
-       <small>
-        Operations &amp; trends
-       </small>
-      </a>
-     </div>
-    </article>
-   </section>
-   <footer class="adm-footer">
-    <span>
-     &copy; 2026 Pweb &middot; Practice Administration
-    </span>
-    <span>
-     Practice Administration
-    </span>
-   </footer>
-  </main>
-  <div aria-live="polite" class="toast" id="toast" role="status">
-  </div>
-  <script defer>
-   (function () {
-    const date = new Date();
-    const todayDate = document.getElementById('todayDate');
-
-    todayDate.textContent = '· ' + date.toLocaleDateString('en-ZA', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    });
-
-    const nav = document.getElementById('dw-nav-links');
-    const toggle = document.querySelector('.adm-doc-nav .burger');
-    const header = document.querySelector('.adm-doc-nav');
-
-    toggle.addEventListener('click', () => {
-      const open = nav.classList.toggle('open');
-
-      toggle.classList.toggle('open', open);
-      header.classList.toggle('open', open);
-      toggle.setAttribute('aria-expanded', String(open));
-    });
-
-    const toast = document.getElementById('toast');
-    let timer;
-
-    function notify(message) {
-      toast.textContent = message;
-      toast.classList.add('show');
-
-      clearTimeout(timer);
-      timer = setTimeout(() => toast.classList.remove('show'), 3000);
+  <!-- Authentication protection -->
+  <style>
+    html:not(.auth-ready) body {
+      visibility: hidden;
     }
 
-    document.getElementById('newBooking').addEventListener('click', () => {
-      location.href = 'admin-bookings.html';
-    });
+    html.auth-ready body {
+      visibility: visible;
+    }
+  </style>
 
-    document.getElementById('bookingRows').addEventListener('click', (event) => {
-      const button = event.target.closest('button');
+  <script type="module" src="./js/admin-auth.js"></script>
 
-      if (!button || button.disabled) return;
+  <!-- Theme preference -->
+  <script>
+    const savedTheme = localStorage.getItem("pweb_theme");
 
-      const status = button.closest('tr').querySelector('.status');
+    const systemDark = window.matchMedia(
+      "(prefers-color-scheme: dark)"
+    ).matches;
 
-      if (button.classList.contains('checkin')) {
-        status.textContent = 'Checked in';
-        status.className = 'status checked';
-
-        button.textContent = 'Done';
-        button.disabled = true;
-
-        const checkedCount = document.getElementById('checkedCount');
-        checkedCount.textContent = String(Number(checkedCount.textContent) + 1);
-
-        notify('Patient checked in.');
-      } else if (button.classList.contains('confirm')) {
-        status.textContent = 'Confirmed';
-        status.className = 'status confirmed';
-
-        button.textContent = 'Check in';
-        button.className = 'text-btn checkin';
-
-        const pendingCount = document.getElementById('pendingCount');
-        pendingCount.textContent = String(Number(pendingCount.textContent) - 1).padStart(2, '0');
-
-        notify('Booking confirmed.');
-      }
-    });
-
-    document.getElementById('exportBtn').addEventListener('click', () => {
-      const rows = [
-        ['Patient', 'Visit', 'Specialist', 'Time', 'Status'],
-        ...Array.from(document.querySelectorAll('#bookingRows tr')).map((row) => [
-          row.cells[0].querySelector('strong').textContent,
-          row.cells[0].querySelector('small').textContent,
-          row.cells[1].textContent,
-          row.cells[2].textContent,
-          row.cells[3].textContent
-        ])
-      ];
-
-      const csv = rows
-        .map((row) => row.map((value) => '"' + String(value).replaceAll('"', '""') + '"').join(','))
-        .join('\r\n');
-
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      const link = document.createElement('a');
-
-      link.href = url;
-      link.download = 'pweb-bookings.csv';
-      link.click();
-
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      notify('Bookings exported.');
-    });
-  })();
+    document.documentElement.dataset.theme =
+      savedTheme === "light" || savedTheme === "dark"
+        ? savedTheme
+        : systemDark ? "dark" : "light";
   </script>
- </body>
-</html>
 
+  <!-- Messaging interactions -->
+  <script type="module" src="./js/admin-messages.js"></script>
+</head>
+
+<body class="dw dw-light adm">
+
+  <a class="skip visibly-hidden" href="#main">
+    Skip to content
+  </a>
+
+  <!-- =====================================================
+       EXISTING ADMIN NAVIGATION
+  ====================================================== -->
+
+  <header class="nav nav-slim dw-nav adm-doc-nav">
+
+    <div class="tNav">
+
+      <a class="Emegerncy_contact" href="tel:+27000000000">
+        <img
+          alt=""
+          src="../assets/phone-calling-rounded-svgrepo-com.svg"
+        >
+        <span class="number">
+          Reception desk: 000 000 0000
+        </span>
+      </a>
+
+      <div class="t-nav-btns">
+
+        <div class="seach-box">
+
+          <img
+            alt=""
+            class="search-icon"
+            src="../public/search-finder-magnifying-glass-svgrepo-com.svg"
+          >
+
+          <span class="searchtext">
+            Search patients
+          </span>
+
+          <input
+            aria-label="Search patients or bookings"
+            class="searchPlaceHolder"
+            placeholder="Search patients or bookings"
+            type="search"
+          >
+
+          <img
+            alt="Close search"
+            class="close_searchBtn"
+            src="../public/cancel-close-delete-svgrepo-com.svg"
+          >
+
+        </div>
+
+        <div class="Pweb_login">
+          <a class="login" href="logout.html">
+
+            <img
+              alt=""
+              class="login-icon"
+              src="../public/account-avatar-person-svgrepo-com.svg"
+            >
+
+            <span class="loginText">
+              Sign out
+            </span>
+
+          </a>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="bNav">
+
+      <a class="logoNbackBtn" href="index.html">
+
+        <img
+          src="../public/back-arrow-navigation-svgrepo-com.svg"
+          alt=""
+          class="backToHome"
+        >
+
+        <div class="logo">
+          <img
+            src="../src/ThePwebLogo.png"
+            alt="Pweb"
+            class="logoPGN"
+          >
+        </div>
+
+      </a>
+
+      <button
+        aria-controls="dw-nav-links"
+        aria-expanded="false"
+        aria-label="Open menu"
+        class="burger"
+        type="button"
+      >
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <nav
+        aria-label="Admin workspace"
+        class="bnavLinks"
+        id="dw-nav-links"
+      >
+
+        <a href="admin-home.html">
+          Home
+        </a>
+
+        <a href="admin-calendar.html">
+          Calendar
+        </a>
+
+        <a href="admin-bookings.html">
+          Bookings
+        </a>
+
+        <a href="admin-patients.html">
+          Patients
+        </a>
+
+        <a href="admin-specialists.html">
+          Specialists
+        </a>
+
+        <!-- Active navigation item -->
+        <a
+          aria-current="page"
+          class="is-current"
+          href="admin-messages.html"
+        >
+          Messages
+        </a>
+
+        <a href="admin-reports.html">
+          Reports
+        </a>
+
+        <a href="admin-settings.html">
+          Settings
+        </a>
+
+        <a class="navBtn" href="admin-bookings.html">
+          New booking
+        </a>
+
+      </nav>
+    </div>
+
+  </header>
+
+
+  <!-- =====================================================
+       MESSAGING WORKSPACE
+  ====================================================== -->
+
+  <main class="adm-main am-page" id="main">
+
+    <section class="am-workspace">
+
+      <!-- ================================================
+           CONVERSATION SIDEBAR
+      ================================================= -->
+
+      <aside
+        aria-label="Conversations"
+        class="am-sidebar"
+        id="amSidebar"
+      >
+
+        <!-- Sidebar heading -->
+
+        <div class="am-sidebar-header">
+
+          <div>
+            <div class="am-eyebrow">
+              COMMUNICATION
+            </div>
+
+            <h1>
+              Messages
+            </h1>
+
+            <p>
+              Your practice conversations
+            </p>
+          </div>
+
+          <button
+            aria-label="Start a new conversation"
+            class="am-new-chat"
+            id="amNewChat"
+            type="button"
+          >
+            <span aria-hidden="true">+</span>
+            <span>New message</span>
+          </button>
+
+        </div>
+
+
+        <!-- Conversation search -->
+
+        <div class="am-search">
+
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m16 16 4 4"></path>
+          </svg>
+
+          <input
+            id="amConversationSearch"
+            type="search"
+            placeholder="Search conversations"
+            aria-label="Search conversations"
+          >
+
+          <button
+            aria-label="Clear search"
+            id="amClearSearch"
+            type="button"
+          >
+            &times;
+          </button>
+
+        </div>
+
+
+        <!-- Conversation filters -->
+
+        <div
+          aria-label="Conversation filters"
+          class="am-filters"
+        >
+
+          <button
+            class="am-filter is-active"
+            data-filter="all"
+            type="button"
+            aria-pressed="true"
+          >
+            All
+          </button>
+
+          <button
+            class="am-filter"
+            data-filter="unread"
+            type="button"
+            aria-pressed="false"
+          >
+            Unread
+          </button>
+
+          <button
+            class="am-filter"
+            data-filter="groups"
+            type="button"
+            aria-pressed="false"
+          >
+            Groups
+          </button>
+
+        </div>
+
+
+        <!-- Conversation list -->
+
+        <div
+          aria-label="Conversation list"
+          aria-live="polite"
+          class="am-conversation-list"
+          id="amConversationList"
+        >
+
+          <!-- Empty initial state: populated by JavaScript -->
+
+          <div class="am-list-empty" id="amListEmpty">
+
+            <div class="am-empty-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"></path>
+              </svg>
+            </div>
+
+            <strong>
+              No conversations yet
+            </strong>
+
+            <p>
+              Start a conversation with a patient or specialist.
+            </p>
+
+          </div>
+
+        </div>
+
+
+        <!-- Sidebar footer -->
+
+        <div class="am-sidebar-footer">
+
+          <span class="am-secure-indicator"></span>
+
+          <span>
+            Practice communication
+          </span>
+
+        </div>
+
+      </aside>
+
+
+      <!-- ================================================
+           MAIN CHAT AREA
+      ================================================= -->
+
+      <section
+        aria-label="Chat window"
+        class="am-chat"
+        id="amChat"
+      >
+
+        <!-- Empty chat state -->
+
+        <div
+          class="am-welcome"
+          id="amWelcome"
+        >
+
+          <div class="am-welcome-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"></path>
+            </svg>
+          </div>
+
+          <h2>
+            Your messages
+          </h2>
+
+          <p>
+            Select a conversation to view messages,
+            or start a new conversation.
+          </p>
+
+          <button
+            class="am-primary-btn"
+            id="amWelcomeNewChat"
+            type="button"
+          >
+            + New message
+          </button>
+
+        </div>
+
+
+        <!-- Active conversation -->
+
+        <div
+          class="am-active-chat"
+          id="amActiveChat"
+          hidden
+        >
+
+          <!-- Chat header -->
+
+          <header class="am-chat-header">
+
+            <button
+              aria-label="Back to conversations"
+              class="am-back-btn"
+              id="amBackToList"
+              type="button"
+            >
+              <span aria-hidden="true">←</span>
+            </button>
+
+            <div
+              class="am-avatar"
+              id="amChatAvatar"
+            >
+              <span>?</span>
+            </div>
+
+            <div class="am-chat-person">
+
+              <strong id="amChatName">
+                Conversation
+              </strong>
+
+              <span id="amChatSubtitle">
+                Pweb communication
+              </span>
+
+            </div>
+
+            <div class="am-chat-actions">
+
+              <button
+                aria-label="Search in conversation"
+                id="amSearchChat"
+                type="button"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="m16 16 4 4"></path>
+                </svg>
+              </button>
+
+              <button
+                aria-label="Conversation information"
+                id="amChatInfo"
+                type="button"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="M12 11v5"></path>
+                  <path d="M12 8h.01"></path>
+                </svg>
+              </button>
+
+            </div>
+
+          </header>
+
+
+          <!-- Integration selector -->
+
+          <div class="am-channel-bar">
+
+            <div class="am-channel-label">
+              <span class="am-channel-dot"></span>
+              Communication channel
+            </div>
+
+            <label
+              class="visibly-hidden"
+              for="amChannel"
+            >
+              Select communication channel
+            </label>
+
+            <select id="amChannel">
+
+              <option value="pweb">
+                Pweb messages
+              </option>
+
+              <option value="sms">
+                SMS
+              </option>
+
+              <option value="email">
+                Email
+              </option>
+
+              <option value="whatsapp">
+                WhatsApp
+              </option>
+
+              <option value="all">
+                All channels
+              </option>
+
+            </select>
+
+          </div>
+
+
+          <!-- Message history -->
+
+          <div
+            aria-live="polite"
+            aria-label="Messages"
+            class="am-message-area"
+            id="amMessageArea"
+          >
+
+            <div class="am-message-date">
+              <span>Conversation messages</span>
+            </div>
+
+            <div
+              class="am-message-list"
+              id="amMessageList"
+            >
+
+            </div>
+
+          </div>
+
+
+          <!-- ============================================
+               DYNAMIC MESSAGE COMPOSER
+          ============================================= -->
+
+          <footer class="am-composer-area">
+
+            <!-- Attachment preview area -->
+
+            <div
+              aria-live="polite"
+              class="am-attachment-preview"
+              id="amAttachmentPreview"
+              hidden
+            >
+
+              <div class="am-attachment-heading">
+
+                <strong>
+                  Attachments
+                </strong>
+
+                <button
+                  aria-label="Remove all attachments"
+                  id="amClearAttachments"
+                  type="button"
+                >
+                  Remove all
+                </button>
+
+              </div>
+
+              <div
+                class="am-attachment-items"
+                id="amAttachmentItems"
+              >
+
+              </div>
+
+            </div>
+
+
+            <!-- File selection menus -->
+
+            <input
+              accept="image/*"
+              id="amImageInput"
+              type="file"
+              multiple
+              hidden
+            >
+
+            <input
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
+              id="amDocumentInput"
+              type="file"
+              multiple
+              hidden
+            >
+
+            <input
+              accept="*/*"
+              id="amFileInput"
+              type="file"
+              multiple
+              hidden
+            >
+
+
+            <!-- Emoji picker -->
+
+            <div
+              aria-label="Emoji picker"
+              class="am-emoji-picker"
+              id="amEmojiPicker"
+              hidden
+            >
+
+              <button type="button" data-emoji="😀">😀</button>
+              <button type="button" data-emoji="😊">😊</button>
+              <button type="button" data-emoji="😂">😂</button>
+              <button type="button" data-emoji="❤️">❤️</button>
+              <button type="button" data-emoji="👍">👍</button>
+              <button type="button" data-emoji="🙏">🙏</button>
+              <button type="button" data-emoji="🎉">🎉</button>
+              <button type="button" data-emoji="😢">😢</button>
+              <button type="button" data-emoji="✔️">✔️</button>
+              <button type="button" data-emoji="📅">📅</button>
+
+            </div>
+
+
+            <!-- Composer toolbar -->
+
+            <div class="am-composer">
+
+              <div class="am-composer-tools">
+
+                <button
+                  aria-label="Add attachment"
+                  aria-expanded="false"
+                  aria-controls="amAttachmentMenu"
+                  class="am-tool-btn"
+                  id="amAttachmentToggle"
+                  type="button"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"></path>
+                  </svg>
+                </button>
+
+                <div
+                  class="am-attachment-menu"
+                  id="amAttachmentMenu"
+                  hidden
+                >
+
+                  <button
+                    data-attachment="image"
+                    type="button"
+                  >
+                    <span class="am-menu-icon">▧</span>
+                    Photos and videos
+                  </button>
+
+                  <button
+                    data-attachment="document"
+                    type="button"
+                  >
+                    <span class="am-menu-icon">▤</span>
+                    Documents
+                  </button>
+
+                  <button
+                    data-attachment="file"
+                    type="button"
+                  >
+                    <span class="am-menu-icon">＋</span>
+                    Other files
+                  </button>
+
+                </div>
+
+
+                <button
+                  aria-label="Open emoji picker"
+                  aria-expanded="false"
+                  aria-controls="amEmojiPicker"
+                  class="am-tool-btn"
+                  id="amEmojiToggle"
+                  type="button"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+                    <path d="M9 9h.01"></path>
+                    <path d="M15 9h.01"></path>
+                  </svg>
+                </button>
+
+              </div>
+
+
+              <!-- Message input -->
+
+              <div class="am-input-wrap">
+
+                <label
+                  class="visibly-hidden"
+                  for="amMessageInput"
+                >
+                  Write a message
+                </label>
+
+                <textarea
+                  id="amMessageInput"
+                  placeholder="Type a message..."
+                  rows="1"
+                  maxlength="10000"
+                ></textarea>
+
+              </div>
+
+
+              <!-- Send button -->
+
+              <button
+                aria-label="Send message"
+                class="am-send-btn"
+                id="amSendMessage"
+                type="button"
+                disabled
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m22 2-7 20-4-9-9-4Z"></path>
+                  <path d="M22 2 11 13"></path>
+                </svg>
+              </button>
+
+            </div>
+
+
+            <div class="am-composer-footer">
+
+              <span>
+                Messages are subject to practice access permissions.
+              </span>
+
+              <span id="amCharacterCount">
+                0 / 10000
+              </span>
+
+            </div>
+
+          </footer>
+
+        </div>
+
+      </section>
+
+    </section>
+
+
+    <!-- =================================================
+         NEW CONVERSATION DIALOG
+    ================================================== -->
+
+    <dialog
+      aria-labelledby="amNewDialogTitle"
+      class="am-dialog"
+      id="amNewDialog"
+    >
+
+      <div class="am-dialog-header">
+
+        <div>
+          <span class="am-eyebrow">
+            COMMUNICATION
+          </span>
+
+          <h2 id="amNewDialogTitle">
+            New conversation
+          </h2>
+
+          <p>
+            Start a conversation with someone in your practice.
+          </p>
+        </div>
+
+        <button
+          aria-label="Close dialog"
+          class="am-dialog-close"
+          id="amCloseNewDialog"
+          type="button"
+        >
+          &times;
+        </button>
+
+      </div>
+
+
+      <div class="am-dialog-body">
+
+        <label for="amRecipientSearch">
+          Find a patient or specialist
+        </label>
+
+        <input
+          id="amRecipientSearch"
+          type="search"
+          placeholder="Search by name..."
+          autocomplete="off"
+        >
+
+        <div
+          class="am-recipient-results"
+          id="amRecipientResults"
+        >
+          <p>
+            Search for someone to start a conversation.
+          </p>
+        </div>
+
+      </div>
+
+      <div class="am-dialog-footer">
+
+        <button
+          class="am-secondary-btn"
+          id="amCancelNewDialog"
+          type="button"
+        >
+          Cancel
+        </button>
+
+      </div>
+
+    </dialog>
+
+
+    <!-- =================================================
+         TOAST NOTIFICATIONS
+    ================================================== -->
+
+    <div
+      aria-live="polite"
+      class="toast"
+      id="toast"
+      role="status"
+    ></div>
+
+  </main>
+
+</body>
+</html>
