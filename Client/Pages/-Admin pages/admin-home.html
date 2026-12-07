@@ -1,0 +1,557 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width,initial-scale=1" name="viewport" />
+    <title>Home | Pweb Admin</title>
+    <link href="../style.css" rel="stylesheet" />
+
+    <style>
+        html:not(.auth-ready) body {
+            visibility: hidden;
+        }
+
+        html.auth-ready body {
+            visibility: visible;
+        }
+    </style>
+
+    <!--<script type="module" src="./js/admin-auth.js"></script>-->
+
+    <script>
+        const savedTheme = localStorage.getItem("pweb_theme");
+
+        const systemDark = window.matchMedia(
+            "(prefers-color-scheme: dark)"
+        ).matches;
+
+        document.documentElement.dataset.theme =
+            savedTheme === "light" || savedTheme === "dark"
+                ? savedTheme
+                : systemDark ? "dark" : "light";
+    </script>
+</head>
+
+<body class="dw dw-light adm ac-page">
+    <a class="skip visibly-hidden" href="#main">
+        Skip to content
+    </a>
+
+    <header class="nav nav-slim dw-nav adm-doc-nav">
+        <div class="tNav">
+            <a class="Emegerncy_contact" href="tel:+27000000000">
+                <img alt="" src="../assets/phone-calling-rounded-svgrepo-com.svg" />
+                <span class="number">
+                    Reception desk: 000 000 0000
+                </span>
+            </a>
+            <div class="t-nav-btns">
+                <div class="seach-box">
+                    <img alt="" class="search-icon" src="../public/search-finder-magnifying-glass-svgrepo-com.svg" />
+                    <span class="searchtext">
+                        Search patients
+                    </span>
+                    <input aria-label="Search patients or bookings" class="searchPlaceHolder"
+                        placeholder="Search patients or bookings" type="search" />
+                    <img alt="Close search" class="close_searchBtn"
+                        src="../public/cancel-close-delete-svgrepo-com.svg" />
+                </div>
+                <div class="Pweb_login">
+                    <a class="login" href="logout.html">
+                        <img alt="" class="login-icon" src="../public/account-avatar-person-svgrepo-com.svg" />
+                        <span class="loginText">
+                            Sign out
+                        </span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="bNav">
+            <a class="logoNbackBtn" href="index.html">
+                <img alt="" class="backToHome" src="../public/back-arrow-navigation-svgrepo-com.svg" />
+                <div class="logo">
+                    <img alt="" class="logoPGN" src="../src/ThePwebLogo.png" />
+                </div>
+            </a>
+
+            <button aria-controls="dw-nav-links" aria-expanded="false" aria-label="Open menu" class="burger"
+                type="button">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <nav aria-label="Admin workspace" class="bnavLinks" id="dw-nav-links">
+                <a aria-current="page" class="is-current" href="admin-home.html">
+                    Home
+                </a>
+                <a href="admin-calendar.html">Calendar</a>
+                <a href="admin-bookings.html">Bookings</a>
+                <a href="admin-patients.html">Patients</a>
+                <a href="admin-specialists.html">Specialists</a>
+                <a href="admin-messages.html">Messages</a>
+                <a href="admin-reports.html">Reports</a>
+                <a href="admin-settings.html">Settings</a>
+                <a class="navBtn" href="admin-bookings.html">New booking</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="home-page" id="main">
+        <div class="home-container">
+
+            <!-- Welcome -->
+
+            <section class="home-welcome">
+                <div>
+                    <div class="home-eyebrow">Practice overview</div>
+                    <h1>Good morning, Admin</h1>
+                    <p>Here's what's happening at your practice today.</p>
+                </div>
+
+                <div class="home-date">
+                    <span aria-hidden="true">▦</span>
+                    <strong id="current-date">Loading date...</strong>
+                </div>
+            </section>
+
+            <!-- Overview -->
+
+            <section class="home-section">
+                <div class="home-section-heading">
+                    <div>
+                        <h2>Today's overview</h2>
+                        <p>A quick look at your practice activity.</p>
+                    </div>
+                </div>
+
+                <div class="home-stats">
+
+                    <article class="home-stat-card">
+                        <div class="home-stat-top">
+                            <span class="home-stat-label">Today's appointments</span>
+                            <div class="home-stat-icon">A</div>
+                        </div>
+                        <div class="home-stat-value" id="stat-appointments">18</div>
+                        <div class="home-stat-description">
+                            <strong>12 confirmed</strong> appointments
+                        </div>
+                    </article>
+
+                    <article class="home-stat-card">
+                        <div class="home-stat-top">
+                            <span class="home-stat-label">Pending bookings</span>
+                            <div class="home-stat-icon">P</div>
+                        </div>
+                        <div class="home-stat-value" id="stat-pending">5</div>
+                        <div class="home-stat-description">
+                            Awaiting confirmation
+                        </div>
+                    </article>
+
+                    <article class="home-stat-card">
+                        <div class="home-stat-top">
+                            <span class="home-stat-label">Registered patients</span>
+                            <div class="home-stat-icon">PT</div>
+                        </div>
+                        <div class="home-stat-value" id="stat-patients">248</div>
+                        <div class="home-stat-description">
+                            Total registered patients
+                        </div>
+                    </article>
+
+                    <article class="home-stat-card">
+                        <div class="home-stat-top">
+                            <span class="home-stat-label">Active specialists</span>
+                            <div class="home-stat-icon">SP</div>
+                        </div>
+                        <div class="home-stat-value" id="stat-specialists">6</div>
+                        <div class="home-stat-description">
+                            Currently active specialists
+                        </div>
+                    </article>
+
+                </div>
+            </section>
+
+            <!-- Schedule and attention -->
+
+            <section class="home-section">
+                <div class="home-main-grid">
+
+                    <!-- Today's schedule -->
+
+                    <section class="home-panel">
+                        <div class="home-panel-header">
+                            <div>
+                                <h3>Today's schedule</h3>
+                                <p>Upcoming appointments for today</p>
+                            </div>
+
+                            <a class="home-link" href="admin-calendar.html">
+                                View calendar →
+                            </a>
+                        </div>
+
+                        <div class="home-panel-body">
+                            <div class="home-schedule-list" id="schedule-list">
+
+                                <article class="home-appointment">
+                                    <div class="home-appointment-time">08:00</div>
+                                    <div class="home-appointment-details">
+                                        <div class="home-patient-name">Sarah Williams</div>
+                                        <div class="home-appointment-meta">Dr. James Smith · Consultation</div>
+                                    </div>
+                                    <span class="home-status confirmed">Confirmed</span>
+                                </article>
+
+                                <article class="home-appointment">
+                                    <div class="home-appointment-time">09:00</div>
+                                    <div class="home-appointment-details">
+                                        <div class="home-patient-name">Michael Brown</div>
+                                        <div class="home-appointment-meta">Dr. Emily Johnson · Follow-up</div>
+                                    </div>
+                                    <span class="home-status checked-in">Checked in</span>
+                                </article>
+
+                                <article class="home-appointment">
+                                    <div class="home-appointment-time">10:30</div>
+                                    <div class="home-appointment-details">
+                                        <div class="home-patient-name">Olivia Davis</div>
+                                        <div class="home-appointment-meta">Dr. James Smith · Consultation</div>
+                                    </div>
+                                    <span class="home-status pending">Pending</span>
+                                </article>
+
+                                <article class="home-appointment">
+                                    <div class="home-appointment-time">11:30</div>
+                                    <div class="home-appointment-details">
+                                        <div class="home-patient-name">Daniel Wilson</div>
+                                        <div class="home-appointment-meta">Dr. Sarah Adams · Results</div>
+                                    </div>
+                                    <span class="home-status confirmed">Confirmed</span>
+                                </article>
+
+                                <article class="home-appointment">
+                                    <div class="home-appointment-time">13:00</div>
+                                    <div class="home-appointment-details">
+                                        <div class="home-patient-name">Emma Taylor</div>
+                                        <div class="home-appointment-meta">Dr. Emily Johnson · Follow-up</div>
+                                    </div>
+                                    <span class="home-status confirmed">Confirmed</span>
+                                </article>
+
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Attention required -->
+
+                    <section class="home-panel">
+                        <div class="home-panel-header">
+                            <div>
+                                <h3>Attention required</h3>
+                                <p>Items that may need your attention</p>
+                            </div>
+                        </div>
+
+                        <div class="home-panel-body">
+                            <div class="home-attention-list">
+
+                                <a class="home-attention-item" href="admin-bookings.html">
+                                    <div class="home-attention-icon orange">B</div>
+                                    <div class="home-attention-content">
+                                        <strong>Pending bookings</strong>
+                                        <span>Appointments awaiting confirmation</span>
+                                    </div>
+                                    <span class="home-attention-count">05</span>
+                                </a>
+
+                                <a class="home-attention-item" href="admin-patients.html">
+                                    <div class="home-attention-icon blue">D</div>
+                                    <div class="home-attention-content">
+                                        <strong>Documents to review</strong>
+                                        <span>Patient documents awaiting review</span>
+                                    </div>
+                                    <span class="home-attention-count">03</span>
+                                </a>
+
+                                <a class="home-attention-item" href="admin-messages.html">
+                                    <div class="home-attention-icon orange">M</div>
+                                    <div class="home-attention-content">
+                                        <strong>Unread messages</strong>
+                                        <span>Messages requiring your attention</span>
+                                    </div>
+                                    <span class="home-attention-count">08</span>
+                                </a>
+
+                            </div>
+                        </div>
+                    </section>
+
+                </div>
+            </section>
+
+            <!-- Quick actions -->
+
+            <section class="home-section">
+                <div class="home-section-heading">
+                    <div>
+                        <h2>Quick actions</h2>
+                        <p>Common administrative tasks</p>
+                    </div>
+                </div>
+
+                <div class="home-quick-actions">
+
+                    <a class="home-quick-action" href="admin-bookings.html">
+                        <div class="home-quick-icon">+</div>
+                        <div>
+                            <strong>New booking</strong>
+                            <span>Create an appointment</span>
+                        </div>
+                    </a>
+
+                    <a class="home-quick-action" href="admin-patients.html">
+                        <div class="home-quick-icon">P</div>
+                        <div>
+                            <strong>Register patient</strong>
+                            <span>Add a new patient</span>
+                        </div>
+                    </a>
+
+                    <a class="home-quick-action" href="admin-specialists.html">
+                        <div class="home-quick-icon">S</div>
+                        <div>
+                            <strong>Manage specialists</strong>
+                            <span>View practice specialists</span>
+                        </div>
+                    </a>
+
+                    <a class="home-quick-action" href="admin-reports.html">
+                        <div class="home-quick-icon">R</div>
+                        <div>
+                            <strong>View reports</strong>
+                            <span>Review practice activity</span>
+                        </div>
+                    </a>
+
+                </div>
+            </section>
+
+            <!-- Recent activity -->
+
+            <section class="home-section">
+                <div class="home-panel">
+
+                    <div class="home-panel-header">
+                        <div>
+                            <h3>Recent activity</h3>
+                            <p>Latest activity across your practice</p>
+                        </div>
+
+                        <a class="home-link" href="admin-reports.html">
+                            View reports →
+                        </a>
+                    </div>
+
+                    <div class="home-panel-body">
+                        <div class="home-activity">
+
+                            <div class="home-activity-item">
+                                <div class="home-activity-marker"></div>
+                                <div class="home-activity-content">
+                                    <p><strong>Sarah Williams</strong> booked an appointment with Dr. James Smith.</p>
+                                    <span>Today · 08:15</span>
+                                </div>
+                            </div>
+
+                            <div class="home-activity-item">
+                                <div class="home-activity-marker"></div>
+                                <div class="home-activity-content">
+                                    <p><strong>Michael Brown</strong> checked in for a scheduled appointment.</p>
+                                    <span>Today · 08:05</span>
+                                </div>
+                            </div>
+
+                            <div class="home-activity-item">
+                                <div class="home-activity-marker"></div>
+                                <div class="home-activity-content">
+                                    <p><strong>Emma Taylor</strong> was registered as a new patient.</p>
+                                    <span>Yesterday · 15:42</span>
+                                </div>
+                            </div>
+
+                            <div class="home-activity-item">
+                                <div class="home-activity-marker"></div>
+                                <div class="home-activity-content">
+                                    <p><strong>Dr. Emily Johnson</strong> updated their availability.</p>
+                                    <span>Yesterday · 14:20</span>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        // ==========================================
+        // PWEB ADMIN HOME
+        // ==========================================
+
+        // 1. Display current date
+
+        const dateElement = document.getElementById("current-date");
+
+        const today = new Date();
+
+        dateElement.textContent = today.toLocaleDateString("en-ZA", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        });
+
+
+        // 2. Placeholder appointment data
+
+        const appointments = [
+            {
+                time: "08:00",
+                patient: "Sarah Williams",
+                specialist: "Dr. James Smith",
+                type: "Consultation",
+                status: "confirmed"
+            },
+            {
+                time: "09:00",
+                patient: "Michael Brown",
+                specialist: "Dr. Emily Johnson",
+                type: "Follow-up",
+                status: "checked-in"
+            },
+            {
+                time: "10:30",
+                patient: "Olivia Davis",
+                specialist: "Dr. James Smith",
+                type: "Consultation",
+                status: "pending"
+            },
+            {
+                time: "11:30",
+                patient: "Daniel Wilson",
+                specialist: "Dr. Sarah Adams",
+                type: "Results",
+                status: "confirmed"
+            },
+            {
+                time: "13:00",
+                patient: "Emma Taylor",
+                specialist: "Dr. Emily Johnson",
+                type: "Follow-up",
+                status: "confirmed"
+            }
+        ];
+
+
+        // 3. Render appointments
+
+        const scheduleList = document.getElementById("schedule-list");
+
+        const statusLabels = {
+            confirmed: "Confirmed",
+            pending: "Pending",
+            "checked-in": "Checked in",
+            cancelled: "Cancelled"
+        };
+
+        function renderAppointments(data) {
+
+            if (data.length === 0) {
+                scheduleList.innerHTML = `
+                    <div class="home-empty">
+                        No appointments found.
+                    </div>
+                `;
+
+                return;
+            }
+
+            scheduleList.innerHTML = data.map(appointment => {
+
+                return `
+                    <article class="home-appointment">
+
+                        <div class="home-appointment-time">
+                            ${appointment.time}
+                        </div>
+
+                        <div class="home-appointment-details">
+                            <div class="home-patient-name">
+                                ${appointment.patient}
+                            </div>
+
+                            <div class="home-appointment-meta">
+                                ${appointment.specialist} · ${appointment.type}
+                            </div>
+                        </div>
+
+                        <span class="home-status ${appointment.status}">
+                            ${statusLabels[appointment.status]}
+                        </span>
+
+                    </article>
+                `;
+
+            }).join("");
+        }
+
+
+        // 4. Initial rendering
+
+        renderAppointments(appointments);
+
+
+        // 5. Mobile navigation
+
+        const burger = document.querySelector(".burger");
+        const navLinks = document.getElementById("dw-nav-links");
+
+        if (burger && navLinks) {
+
+            burger.addEventListener("click", () => {
+
+                const isExpanded =
+                    burger.getAttribute("aria-expanded") === "true";
+
+                burger.setAttribute(
+                    "aria-expanded",
+                    String(!isExpanded)
+                );
+
+                navLinks.classList.toggle("is-open");
+            });
+        }
+
+
+        // 6. Authentication visibility
+        // The authentication module should set auth-ready
+        // after successfully verifying the admin session.
+
+        // Temporary development visibility:
+        // Remove this when admin-auth.js is enabled.
+
+        document.documentElement.classList.add("auth-ready");
+
+    </script>
+
+</body>
+</html>
