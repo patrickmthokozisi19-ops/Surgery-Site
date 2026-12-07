@@ -8,6 +8,100 @@ const router = express.Router();
 
 router.use(requireAuth, requirePracticeMembership);
 
+// POST /api/messages
+// Create a direct or group conversation.
+router.post("/", async (req, res) => {
+    try {
+        const {
+            conversation_type,
+            member_ids,
+            name
+        } = req.body ?? {};
+
+        if (!["direct", "group"].includes(conversation_type)) {
+            return res.status(400).json({
+                message: "Invalid conversation type."
+            });
+        }
+
+        if (
+            !Array.isArray(member_ids) ||
+            member_ids.length < 1 ||
+            member_ids.length > 49 ||
+            !member_ids.every(validUUID)
+        ) {
+            return res.status(400).json({
+                message: "Provide between 1 and 49 valid participant IDs."
+            });
+        }
+
+        if (
+            conversation_type === "group" &&
+            (typeof name !== "string" ||
+                !name.trim() ||
+                name.trim().length > 100)
+        ) {
+            return res.status(400).json({
+                message: "Group name must contain 1 to 100 characters."
+            });
+        }
+
+        if (conversation_type === "direct" && member_ids.length !== 1) {
+            return res.status(400).json({
+                message: "A direct conversation requires one other participant."
+            });
+        }
+
+        const { data: conversationId, error } =
+            await req.userSupabase.rpc("create_pweb_conversation", {
+                p_practice_id: req.practiceId,
+                p_conversation_type: conversation_type,
+                p_member_ids: member_ids,
+                p_name: conversation_type === "group" ? name.trim() : null
+            });
+
+        if (error) {
+            console.error("Create conversation error:", error);
+
+            return res.status(400).json({
+                message: "Could not create conversation. Check the participants and try again."
+            });
+        }
+
+        const { data: conversation, error: fetchError } =
+            await req.userSupabase
+                .from("conversations")
+                .select(`
+                    id,
+                    practice_id,
+                    conversation_type,
+                    name,
+                    created_by,
+                    created_at
+                `)
+                .eq("id", conversationId)
+                .eq("practice_id", req.practiceId)
+                .single();
+
+        if (fetchError) {
+            console.error("Fetch created conversation error:", fetchError);
+
+            return res.status(500).json({
+                message: "Conversation was created, but could not be retrieved."
+            });
+        }
+
+        return res.status(201).json({ conversation });
+
+    } catch (error) {
+        console.error("Create conversation route error:", error);
+
+        return res.status(500).json({
+            message: "An unexpected error occurred."
+        });
+    }
+});
+/*=================================================================================*/ 
 const UUID_REGEX =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
