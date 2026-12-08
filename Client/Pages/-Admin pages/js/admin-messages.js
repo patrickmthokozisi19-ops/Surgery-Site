@@ -214,39 +214,35 @@ let isLoadingConversations = false;
        CONVERSATION LIST
     ========================================================= */
 
+
 async function loadConversations() {
     if (isLoadingConversations) return;
 
     isLoadingConversations = true;
 
     try {
-        const authKey = Object.keys(localStorage)
-            .find(key => key.includes("auth-token"));
+        const { data: { session }, error } =
+            await supabase.auth.getSession();
 
-        if (!authKey) {
+        if (error || !session) {
             throw new Error("Authentication session not found. Please log in again.");
         }
 
-        const session = JSON.parse(localStorage.getItem(authKey));
-        const currentUserId = session?.user?.id;
-
-        if (!currentUserId) {
-            throw new Error("Could not identify the signed-in user.");
-        }
+        const currentUserId = session.user.id;
 
         // Load conversations.
         const result = await apiRequest("/messages");
 
-        // Load participants for each conversation.
+        // Load members and messages for each conversation.
         conversations = await Promise.all(
             (result.conversations || []).map(async conversation => {
-                const memberResult = await apiRequest(
-                    `/messages/${conversation.id}/members`
-                );
+                const [memberResult, messageResult] = await Promise.all([
+                    apiRequest(`/messages/${conversation.id}/members`),
+                    apiRequest(`/messages/${conversation.id}/messages`)
+                ]);
 
                 const members = memberResult.members || [];
 
-                // Find the other participant in a direct conversation.
                 const otherMember = members.find(
                     member => member.user_id !== currentUserId
                 );
@@ -256,14 +252,26 @@ async function loadConversations() {
                         ? otherMember?.display_name || "Unknown member"
                         : conversation.name || "Group conversation";
 
+                const messages = (messageResult.messages || []).map(message => ({
+                    id: message.id,
+                    text: message.body,
+                    time: new Date(message.created_at).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit"
+                    }),
+                    outgoing: message.sender_id === currentUserId,
+                    attachments: []
+                }));
+
                 return {
                     id: conversation.id,
                     type: conversation.conversation_type,
+                    group: conversation.conversation_type === "group",
                     name: conversationName,
                     createdAt: conversation.created_at,
                     createdBy: conversation.created_by,
                     members,
-                    messages: []
+                    messages
                 };
             })
         );
@@ -281,6 +289,7 @@ async function loadConversations() {
         isLoadingConversations = false;
     }
 }
+
 
     const renderConversations = () => {
       const searchTerm = el.conversationSearch.value.trim().toLowerCase();
