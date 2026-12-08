@@ -417,7 +417,19 @@ const openConversation = async (conversationId) => {
             `/messages/${conversation.id}/messages`
         );
 
-        conversation.messages = result.messages || [];
+        const { data: { session } } = await supabase.auth.getSession();
+const currentUserId = session?.user?.id;
+
+conversation.messages = (result.messages || []).map((message) => ({
+    id: message.id,
+    text: message.body,
+    time: new Date(message.created_at).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit"
+    }),
+    outgoing: message.sender_id === currentUserId,
+    attachments: []
+}));
 
         // Only render if this conversation is still open.
         if (activeConversationId === conversation.id) {
