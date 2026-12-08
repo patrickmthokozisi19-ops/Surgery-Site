@@ -276,7 +276,15 @@ router.get("/:id/members", async (req, res) => {
 
         const { data, error } = await req.userSupabase
             .from("conversation_members")
-            .select("id, user_id, joined_at")
+            .select(`
+                id,
+                user_id,
+                joined_at,
+                profiles (
+                    first_name,
+                    last_name
+                )
+            `)
             .eq("practice_id", req.practiceId)
             .eq("conversation_id", conversationId)
             .is("left_at", null)
@@ -284,7 +292,15 @@ router.get("/:id/members", async (req, res) => {
 
         if (error) throw error;
 
-        return res.json({ members: data ?? [] });
+        const members = (data || []).map(member => ({
+            id: member.id,
+            user_id: member.user_id,
+            joined_at: member.joined_at,
+            first_name: member.profiles?.first_name || "",
+            last_name: member.profiles?.last_name || ""
+        }));
+
+        return res.json({ members });
 
     } catch (error) {
         console.error("Load conversation members error:", error);
