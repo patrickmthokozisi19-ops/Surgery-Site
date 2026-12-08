@@ -211,33 +211,75 @@ let isLoadingConversations = false;
     /* =========================================================
        CONVERSATION LIST
     ========================================================= */
-  async function loadConversations() {
+
+async function loadConversations() {
     if (isLoadingConversations) return;
 
     isLoadingConversations = true;
 
     try {
+        const authKey = Object.keys(localStorage)
+            .find(key => key.includes("auth-token"));
+
+        if (!authKey) {
+            throw new Error("Authentication session not found. Please log in again.");
+        }
+
+        const session = JSON.parse(localStorage.getItem(authKey));
+        const currentUserId = session?.user?.id;
+
+        if (!currentUserId) {
+            throw new Error("Could not identify the signed-in user.");
+        }
+
+        // Load conversations.
         const result = await apiRequest("/messages");
 
-        conversations = (result.conversations || []).map(conversation => ({
-            id: conversation.id,
-            type: conversation.conversation_type,
-            name: conversation.name || "Direct conversation",
-            createdAt: conversation.created_at,
-            createdBy: conversation.created_by,
-            messages: []
-        }));
+        // Load participants for each conversation.
+        conversations = await Promise.all(
+            (result.conversations || []).map(async conversation => {
+                const memberResult = await apiRequest(
+                    `/messages/${conversation.id}/members`
+                );
+
+                const members = memberResult.members || [];
+
+                // Find the other participant in a direct conversation.
+                const otherMember = members.find(
+                    member => member.user_id !== currentUserId
+                );
+
+                const conversationName =
+                    conversation.conversation_type === "direct"
+                        ? otherMember?.display_name || "Unknown member"
+                        : conversation.name || "Group conversation";
+
+                return {
+                    id: conversation.id,
+                    type: conversation.conversation_type,
+                    name: conversationName,
+                    createdAt: conversation.created_at,
+                    createdBy: conversation.created_by,
+                    members,
+                    messages: []
+                };
+            })
+        );
 
         renderConversations();
 
     } catch (error) {
         console.error("Load conversations error:", error);
-        showToast(error.message || "Could not load conversations.", "error");
+        showToast(
+            error.message || "Could not load conversations.",
+            "error"
+        );
 
     } finally {
         isLoadingConversations = false;
     }
 }
+
     const renderConversations = () => {
       const searchTerm = el.conversationSearch.value.trim().toLowerCase();
   

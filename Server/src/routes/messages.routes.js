@@ -8,8 +8,19 @@ const router = express.Router();
 
 router.use(requireAuth, requirePracticeMembership);
 
+const UUID_REGEX =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function validUUID(value) {
+    return typeof value === "string" && UUID_REGEX.test(value);
+}
+
+
+// =========================================================
 // POST /api/messages
 // Create a direct or group conversation.
+// =========================================================
+
 router.post("/", async (req, res) => {
     try {
         const {
@@ -37,31 +48,34 @@ router.post("/", async (req, res) => {
 
         if (
             conversation_type === "group" &&
-            (typeof name !== "string" ||
+            (
+                typeof name !== "string" ||
                 !name.trim() ||
-                name.trim().length > 100)
+                name.trim().length > 100
+            )
         ) {
             return res.status(400).json({
                 message: "Group name must contain 1 to 100 characters."
             });
         }
 
-        if (conversation_type === "direct" && member_ids.length !== 1) {
+        if (
+            conversation_type === "direct" &&
+            member_ids.length !== 1
+        ) {
             return res.status(400).json({
                 message: "A direct conversation requires one other participant."
             });
         }
-console.log("MESSAGE AUTH CHECK:", {
-    userId: req.user.id,
-    practiceId: req.practiceId,
-    memberIds: member_ids
-});
+
         const { data: conversationId, error } =
             await req.userSupabase.rpc("create_pweb_conversation", {
                 p_practice_id: req.practiceId,
                 p_conversation_type: conversation_type,
                 p_member_ids: member_ids,
-                p_name: conversation_type === "group" ? name.trim() : null
+                p_name: conversation_type === "group"
+                    ? name.trim()
+                    : null
             });
 
         if (error) {
@@ -105,16 +119,13 @@ console.log("MESSAGE AUTH CHECK:", {
         });
     }
 });
-/*=================================================================================*/ 
-const UUID_REGEX =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function validUUID(value) {
-    return typeof value === "string" && UUID_REGEX.test(value);
-}
 
+// =========================================================
 // GET /api/messages
 // List conversations available to the signed-in user.
+// =========================================================
+
 router.get("/", async (req, res) => {
     try {
         const { data, error } = await req.userSupabase
@@ -132,7 +143,9 @@ router.get("/", async (req, res) => {
 
         if (error) throw error;
 
-        return res.json({ conversations: data ?? [] });
+        return res.json({
+            conversations: data ?? []
+        });
 
     } catch (error) {
         console.error("List conversations error:", error);
@@ -144,8 +157,11 @@ router.get("/", async (req, res) => {
 });
 
 
+// =========================================================
 // GET /api/messages/:id/messages
-// Load the latest 50 messages in a conversation.
+// Load the latest 50 messages.
+// =========================================================
+
 router.get("/:id/messages", async (req, res) => {
     try {
         const conversationId = req.params.id;
@@ -186,8 +202,11 @@ router.get("/:id/messages", async (req, res) => {
 });
 
 
+// =========================================================
 // POST /api/messages/:id/messages
-// Send a message as the authenticated conversation member.
+// Send a message.
+// =========================================================
+
 router.post("/:id/messages", async (req, res) => {
     try {
         const conversationId = req.params.id;
@@ -211,7 +230,6 @@ router.post("/:id/messages", async (req, res) => {
             });
         }
 
-        // Find the sender's active membership in this conversation.
         const { data: membership, error: membershipError } =
             await req.userSupabase
                 .from("conversation_members")
@@ -262,8 +280,10 @@ router.post("/:id/messages", async (req, res) => {
 });
 
 
+// =========================================================
 // GET /api/messages/:id/members
-// List active participants in a conversation.
+// Load active conversation members and their names.
+// =========================================================
 
 router.get("/:id/members", async (req, res) => {
     try {
@@ -275,6 +295,7 @@ router.get("/:id/members", async (req, res) => {
             });
         }
 
+        // 1. Retrieve active conversation memberships.
         const { data: members, error: membersError } =
             await req.userSupabase
                 .from("conversation_members")
@@ -286,14 +307,15 @@ router.get("/:id/members", async (req, res) => {
 
         if (membersError) throw membersError;
 
-        const userIds = [...new Set(
-            (members || []).map(member => member.user_id)
-        )];
+        const userIds = [
+            ...new Set((members ?? []).map(member => member.user_id))
+        ];
 
         if (userIds.length === 0) {
             return res.json({ members: [] });
         }
 
+        // 2. Retrieve general user profiles.
         const { data: profiles, error: profilesError } =
             await req.userSupabase
                 .from("profiles")
@@ -302,24 +324,58 @@ router.get("/:id/members", async (req, res) => {
 
         if (profilesError) throw profilesError;
 
+        // 3. Retrieve specialist professional names.
+        const { data: specialists, error: specialistsError } =
+            await req.userSupabase
+                .from("specialists")
+                .select("user_id, full_name")
+                .in("user_id", userIds)
+                .eq("practice_id", req.practiceId);
+
+        if (specialistsError) throw specialistsError;
+
+        // 4. Create lookup maps.
         const profileMap = new Map(
-            (profiles || []).map(profile => [
+            (profiles ?? []).map(profile => [
                 profile.id,
                 profile
             ])
         );
 
+        const specialistMap = new Map(
+            (specialists ?? []).map(specialist => [
+                specialist.user_id,
+                specialist.full_name
+            ])
+        );
+
+        // 5. Combine membership and identity information.
         const result = members.map(member => {
             const profile = profileMap.get(member.user_id);
+            const specialistName = specialistMap.get(member.user_id);
+
+            const profileName = [
+                profile?.first_name,
+                profile?.last_name
+            ].filter(Boolean).join(" ").trim();
+
+            const displayName =
+                profileName ||
+                specialistName ||
+                "Unknown member";
 
             return {
                 ...member,
                 first_name: profile?.first_name || "",
-                last_name: profile?.last_name || ""
+                last_name: profile?.last_name || "",
+                full_name: specialistName || "",
+                display_name: displayName
             };
         });
 
-        return res.json({ members: result });
+        return res.json({
+            members: result
+        });
 
     } catch (error) {
         console.error("Load conversation members error:", error);
