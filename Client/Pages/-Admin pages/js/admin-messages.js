@@ -529,6 +529,7 @@ const openConversation = async (conversationId) => {
   
  
 
+
 const sendMessage = async () => {
     const conversation = getActiveConversation();
 
