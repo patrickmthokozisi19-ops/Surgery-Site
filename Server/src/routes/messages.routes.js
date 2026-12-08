@@ -264,6 +264,7 @@ router.post("/:id/messages", async (req, res) => {
 
 // GET /api/messages/:id/members
 // List active participants in a conversation.
+
 router.get("/:id/members", async (req, res) => {
     try {
         const conversationId = req.params.id;
@@ -274,33 +275,51 @@ router.get("/:id/members", async (req, res) => {
             });
         }
 
-        const { data, error } = await req.userSupabase
-            .from("conversation_members")
-            .select(`
-                id,
-                user_id,
-                joined_at,
-                profiles (
-                    first_name,
-                    last_name
-                )
-            `)
-            .eq("practice_id", req.practiceId)
-            .eq("conversation_id", conversationId)
-            .is("left_at", null)
-            .order("joined_at", { ascending: true });
+        const { data: members, error: membersError } =
+            await req.userSupabase
+                .from("conversation_members")
+                .select("id, user_id, joined_at")
+                .eq("practice_id", req.practiceId)
+                .eq("conversation_id", conversationId)
+                .is("left_at", null)
+                .order("joined_at", { ascending: true });
 
-        if (error) throw error;
+        if (membersError) throw membersError;
 
-        const members = (data || []).map(member => ({
-            id: member.id,
-            user_id: member.user_id,
-            joined_at: member.joined_at,
-            first_name: member.profiles?.first_name || "",
-            last_name: member.profiles?.last_name || ""
-        }));
+        const userIds = [...new Set(
+            (members || []).map(member => member.user_id)
+        )];
 
-        return res.json({ members });
+        if (userIds.length === 0) {
+            return res.json({ members: [] });
+        }
+
+        const { data: profiles, error: profilesError } =
+            await req.userSupabase
+                .from("profiles")
+                .select("id, first_name, last_name")
+                .in("id", userIds);
+
+        if (profilesError) throw profilesError;
+
+        const profileMap = new Map(
+            (profiles || []).map(profile => [
+                profile.id,
+                profile
+            ])
+        );
+
+        const result = members.map(member => {
+            const profile = profileMap.get(member.user_id);
+
+            return {
+                ...member,
+                first_name: profile?.first_name || "",
+                last_name: profile?.last_name || ""
+            };
+        });
+
+        return res.json({ members: result });
 
     } catch (error) {
         console.error("Load conversation members error:", error);
@@ -310,5 +329,6 @@ router.get("/:id/members", async (req, res) => {
         });
     }
 });
+
 
 export default router;
