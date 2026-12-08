@@ -383,40 +383,55 @@ async function loadConversations() {
        OPEN AND CLOSE CONVERSATIONS
     ========================================================= */
   
-    const openConversation = (conversationId) => {
-      const conversation = conversations.find(
+const openConversation = async (conversationId) => {
+    const conversation = conversations.find(
         (item) => item.id === conversationId
-      );
-  
-      if (!conversation) {
+    );
+
+    if (!conversation) {
         console.warn("Pweb Messages: conversation not found:", conversationId);
         return;
-      }
-  
-      activeConversationId = conversation.id;
-      conversation.unread = 0;
-  
-      el.welcome.hidden = true;
-      el.activeChat.hidden = false;
-  
-      el.chatName.textContent = conversation.name;
-      el.chatSubtitle.textContent = conversation.subtitle || conversation.type;
-      el.chatAvatar.textContent =
+    }
+
+    activeConversationId = conversation.id;
+    conversation.unread = 0;
+
+    el.welcome.hidden = true;
+    el.activeChat.hidden = false;
+
+    el.chatName.textContent = conversation.name;
+    el.chatSubtitle.textContent = conversation.subtitle || conversation.type;
+    el.chatAvatar.textContent =
         conversation.initials || getInitials(conversation.name);
-  
-      el.channel.value = conversation.channel || "pweb";
-  
-      el.workspace.classList.add("is-chat-open");
-  
-      renderConversations();
-      renderMessages(conversation);
-  
-      closeFloatingMenus();
-      updateComposer();
-  
-      // On smaller screens, the chat fills the workspace.
-      el.messageInput.focus({ preventScroll: true });
-    };
+
+    el.channel.value = conversation.channel || "pweb";
+
+    el.workspace.classList.add("is-chat-open");
+
+    renderConversations();
+
+    try {
+        const result = await apiRequest(
+            `/messages/${conversation.id}/messages`
+        );
+
+        conversation.messages = result.messages || [];
+
+        // Only render if this conversation is still open.
+        if (activeConversationId === conversation.id) {
+            renderMessages(conversation);
+        }
+
+    } catch (error) {
+        console.error("Pweb Messages: failed to load messages:", error);
+        showToast("Could not load messages. Please try again.", "error");
+    }
+
+    closeFloatingMenus();
+    updateComposer();
+
+    el.messageInput.focus({ preventScroll: true });
+};
   
     const returnToConversationList = () => {
       el.workspace.classList.remove("is-chat-open");
@@ -1022,17 +1037,33 @@ const renderRecipientResults = (searchValue) => {
        INITIALISE
     ========================================================= */
   
-    const initialise = () => {
-loadConversations();
-      updateComposer();
-  
-      el.welcome.hidden = false;
-      el.activeChat.hidden = true;
-  
-      el.workspace.classList.remove("is-chat-open");
-  
-      console.info("Pweb Messages: initialised.");
-    };
+  const initialise = () => {
+    // Mobile navigation
+    const burger = document.querySelector(".adm-doc-nav .burger");
+    const nav = document.getElementById("dw-nav-links");
+    const docNav = document.querySelector(".adm-doc-nav");
+
+    if (burger && nav && docNav) {
+        burger.addEventListener("click", () => {
+            const open = nav.classList.toggle("open");
+
+            burger.classList.toggle("open", open);
+            docNav.classList.toggle("open", open);
+
+            burger.setAttribute("aria-expanded", String(open));
+        });
+    }
+
+    loadConversations();
+    updateComposer();
+
+    el.welcome.hidden = false;
+    el.activeChat.hidden = true;
+
+    el.workspace.classList.remove("is-chat-open");
+
+    console.info("Pweb Messages: initialised.");
+};
   
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", initialise, { once: true });
