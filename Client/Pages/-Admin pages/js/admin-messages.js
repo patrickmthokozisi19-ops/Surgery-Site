@@ -9,7 +9,38 @@
     ========================================================= */
   
     const $ = (id) => document.getElementById(id);
-  
+  async function apiRequest(endpoint, options = {}) {
+    const authKey = Object.keys(localStorage)
+        .find(key => key.includes("auth-token"));
+
+    if (!authKey) {
+        throw new Error("Authentication session not found. Please log in again.");
+    }
+
+    const session = JSON.parse(localStorage.getItem(authKey));
+    const token = session?.access_token;
+
+    if (!token) {
+        throw new Error("Access token not found. Please log in again.");
+    }
+
+    const response = await fetch(`/api${endpoint}`, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...options.headers,
+            Authorization: `Bearer ${token}`
+        }
+    });
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(result.message || "Request failed.");
+    }
+
+    return result;
+}
     const el = {
       workspace: $("am-workspace"),
       conversationList: $("amConversationList"),
@@ -80,166 +111,18 @@
     const MAX_ATTACHMENTS = 5;
     const MAX_FILE_SIZE = 10 * 1024 * 1024;
     const MAX_MESSAGE_LENGTH = 10000;
-  
+
+  let conversations = [];
+let recipients = [];
+
+let isLoadingConversations = false;
     let activeConversationId = null;
     let activeFilter = "all";
     let activeRecipientFilter = "all";
     let pendingAttachments = [];
     let toastTimeout = null;
   
-    const conversations = [
-      {
-        id: "conversation-1",
-        name: "John Matthews",
-        type: "patient",
-        subtitle: "Patient",
-        initials: "JM",
-        unread: 2,
-        group: false,
-        channel: "pweb",
-        messages: [
-          {
-            id: "m-1",
-            text: "Good morning. I wanted to confirm my appointment.",
-            time: "09:14",
-            outgoing: false,
-            attachments: []
-          },
-          {
-            id: "m-2",
-            text: "Good morning, John. I can help you with that.",
-            time: "09:18",
-            outgoing: true,
-            attachments: []
-          },
-          {
-            id: "m-3",
-            text: "Thank you. Is it still scheduled for tomorrow?",
-            time: "09:21",
-            outgoing: false,
-            attachments: []
-          }
-        ]
-      },
-      {
-        id: "conversation-2",
-        name: "Dr Robert Williams",
-        type: "specialist",
-        subtitle: "Specialist",
-        initials: "RW",
-        unread: 0,
-        group: false,
-        channel: "pweb",
-        messages: [
-          {
-            id: "m-4",
-            text: "The patient records for this afternoon are ready.",
-            time: "Yesterday",
-            outgoing: false,
-            attachments: []
-          },
-          {
-            id: "m-5",
-            text: "Thank you. I will review them before the consultations.",
-            time: "Yesterday",
-            outgoing: true,
-            attachments: []
-          }
-        ]
-      },
-      {
-        id: "conversation-3",
-        name: "Practice Team",
-        type: "group",
-        subtitle: "Group · 4 members",
-        initials: "PT",
-        unread: 1,
-        group: true,
-        channel: "pweb",
-        messages: [
-          {
-            id: "m-6",
-            text: "Please remember to update the weekly schedule.",
-            time: "08:45",
-            outgoing: false,
-            attachments: []
-          }
-        ]
-      },
-      {
-        id: "conversation-4",
-        name: "Sarah Johnson",
-        type: "patient",
-        subtitle: "Patient",
-        initials: "SJ",
-        unread: 0,
-        group: false,
-        channel: "pweb",
-        messages: [
-          {
-            id: "m-7",
-            text: "I have uploaded the requested document.",
-            time: "Monday",
-            outgoing: false,
-            attachments: []
-          }
-        ]
-      },
-      {
-        id: "conversation-5",
-        name: "Nurse Sarah",
-        type: "staff",
-        subtitle: "Practice staff",
-        initials: "NS",
-        unread: 0,
-        group: false,
-        channel: "pweb",
-        messages: [
-          {
-            id: "m-8",
-            text: "The morning patient list has been checked.",
-            time: "Monday",
-            outgoing: false,
-            attachments: []
-          }
-        ]
-      }
-    ];
-  
-    // Demo recipient directory. Replace with the authenticated API later.
-    const recipients = [
-      {
-        id: "recipient-1",
-        name: "John Matthews",
-        type: "Patient",
-        initials: "JM"
-      },
-      {
-        id: "recipient-2",
-        name: "Dr Robert Williams",
-        type: "Specialist",
-        initials: "RW"
-      },
-      {
-        id: "recipient-3",
-        name: "Sarah Johnson",
-        type: "Patient",
-        initials: "SJ"
-      },
-      {
-        id: "recipient-4",
-        name: "Nurse Sarah",
-        type: "Practice staff",
-        initials: "NS"
-      },
-      {
-        id: "recipient-5",
-        name: "Practice Team",
-        type: "Group",
-        initials: "PT",
-        group: true
-      }
-    ];
+   
   
     /* =========================================================
        HELPERS
@@ -328,7 +211,33 @@
     /* =========================================================
        CONVERSATION LIST
     ========================================================= */
-  
+  async function loadConversations() {
+    if (isLoadingConversations) return;
+
+    isLoadingConversations = true;
+
+    try {
+        const result = await apiRequest("/messages");
+
+        conversations = (result.conversations || []).map(conversation => ({
+            id: conversation.id,
+            type: conversation.conversation_type,
+            name: conversation.name || "Direct conversation",
+            createdAt: conversation.created_at,
+            createdBy: conversation.created_by,
+            messages: []
+        }));
+
+        renderConversations();
+
+    } catch (error) {
+        console.error("Load conversations error:", error);
+        showToast(error.message || "Could not load conversations.", "error");
+
+    } finally {
+        isLoadingConversations = false;
+    }
+}
     const renderConversations = () => {
       const searchTerm = el.conversationSearch.value.trim().toLowerCase();
   
@@ -1072,7 +981,7 @@ const renderRecipientResults = (searchValue) => {
     ========================================================= */
   
     const initialise = () => {
-      renderConversations();
+loadConversations();
       updateComposer();
   
       el.welcome.hidden = false;

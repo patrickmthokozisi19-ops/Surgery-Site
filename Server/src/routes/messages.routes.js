@@ -51,7 +51,11 @@ router.post("/", async (req, res) => {
                 message: "A direct conversation requires one other participant."
             });
         }
-
+console.log("MESSAGE AUTH CHECK:", {
+    userId: req.user.id,
+    practiceId: req.practiceId,
+    memberIds: member_ids
+});
         const { data: conversationId, error } =
             await req.userSupabase.rpc("create_pweb_conversation", {
                 p_practice_id: req.practiceId,

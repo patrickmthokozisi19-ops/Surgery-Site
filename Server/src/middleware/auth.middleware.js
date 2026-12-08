@@ -2,39 +2,42 @@
 import { supabase } from "../config/supabase.js";
 
 export async function requireAuth(req, res, next) {
-  // 1. Get the Authorization header.
-  const authHeader = req.headers.authorization;
+    const authHeader = req.headers.authorization;
 
-  // 2. Check whether the user supplied a token.
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).json({
-      message: "Authentication required."
-    });
-  }
-
-  // 3. Extract the access token.
-  const token = authHeader.slice(7).trim();
-
-  try {
-    // 4. Ask Supabase to verify the token.
-    const { data, error } = await supabase.auth.getUser(token);
-
-    if (error || !data.user) {
-      return res.status(401).json({
-        message: "Invalid or expired access token."
-      });
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({
+            message: "Authentication required."
+        });
     }
 
-    // 5. Attach the verified user to the request.
-    req.user = data.user;
-    req.accessToken = token;
+    const token = authHeader.slice(7).trim();
 
-    // 6. Continue to the next middleware or route.
-    next();
+    try {
+        const { data, error } = await supabase.auth.getUser(token);
 
-  } catch (error) {
-    return res.status(500).json({
-      message: "Authentication could not be verified."
-    });
-  }
+        if (error || !data.user) {
+            console.error("Token verification failed:", {
+                message: error?.message,
+                status: error?.status,
+                code: error?.code,
+                hasUser: !!data?.user
+            });
+
+            return res.status(401).json({
+                message: "Invalid or expired access token."
+            });
+        }
+
+        req.user = data.user;
+        req.accessToken = token;
+
+        next();
+
+    } catch (error) {
+        console.error("Authentication middleware error:", error);
+
+        return res.status(500).json({
+            message: "Authentication could not be verified."
+        });
+    }
 }
