@@ -465,83 +465,144 @@ conversation.messages = (result.messages || []).map((message) => ({
        MESSAGE HISTORY
     ========================================================= */
   
-    const renderMessages = (conversation) => {
-      el.messageList.innerHTML = "";
   
-      conversation.messages.forEach((message) => {
+const renderMessages = (conversation) => {
+    el.messageList.innerHTML = "";
+
+    conversation.messages.forEach((message) => {
         const row = document.createElement("div");
         row.className = `am-message-row ${
-          message.outgoing ? "is-outgoing" : "is-incoming"
+            message.outgoing ? "is-outgoing" : "is-incoming"
         }`;
-  
+
         const bubble = document.createElement("div");
         bubble.className = "am-message-bubble";
-  
+
         (message.attachments || []).forEach((attachment) => {
-          const attachmentNode = document.createElement("div");
-          attachmentNode.className = "am-message-attachment";
-  
-          if (attachment.isImage && attachment.previewUrl) {
-            const image = document.createElement("img");
-            image.className = "am-message-image";
-            image.src = attachment.previewUrl;
-            image.alt = attachment.name;
-            image.loading = "lazy";
-            bubble.appendChild(image);
-          } else {
-            attachmentNode.innerHTML = `
-              <span class="am-message-attachment-icon" aria-hidden="true">▤</span>
-              <span class="am-message-attachment-info">
-                <strong>${escapeHTML(attachment.name)}</strong>
-                <span>${escapeHTML(attachment.size)}</span>
-              </span>
-            `;
-            bubble.appendChild(attachmentNode);
-          }
+            const attachmentNode = document.createElement("div");
+            attachmentNode.className = "am-message-attachment";
+
+            if (attachment.isImage && attachment.previewUrl) {
+                const image = document.createElement("img");
+                image.className = "am-message-image";
+                image.src = attachment.previewUrl;
+                image.alt = attachment.name;
+                image.loading = "lazy";
+                bubble.appendChild(image);
+            } else {
+                attachmentNode.innerHTML = `
+                    <span class="am-message-attachment-icon" aria-hidden="true">▤</span>
+                    <span class="am-message-attachment-info">
+                        <strong>${escapeHTML(attachment.name)}</strong>
+                        <span>${escapeHTML(attachment.size)}</span>
+                    </span>
+                `;
+                bubble.appendChild(attachmentNode);
+            }
         });
-  
+
         if (message.text) {
-          const text = document.createElement("div");
-          text.className = "am-message-text";
-          text.textContent = message.text;
-          bubble.appendChild(text);
+            const text = document.createElement("div");
+            text.className = "am-message-text";
+            text.textContent = message.text;
+            bubble.appendChild(text);
         }
-  
+
         const meta = document.createElement("div");
         meta.className = "am-message-meta";
-  
+
         const time = document.createElement("span");
         time.textContent = message.time || "";
-  
         meta.appendChild(time);
-  
+
         if (message.outgoing) {
-    const status = document.createElement("span");
-    status.className = "am-message-status";
+            const status = document.createElement("span");
+            status.className = "am-message-status";
 
-    if (message.status === "sending") {
-        status.textContent = "Sending...";
-        status.setAttribute("aria-label", "Sending message");
+            if (message.status === "sending") {
+                status.textContent = "Sending...";
+                status.setAttribute("aria-label", "Sending message");
 
-    } else if (message.status === "failed") {
-        status.textContent = "Failed";
-        status.setAttribute("aria-label", "Message failed to send");
+            } else if (message.status === "failed") {
+                status.textContent = "Failed";
+                status.setAttribute("aria-label", "Message failed to send");
 
-    } else {
-        status.textContent = "✓";
-        status.setAttribute("aria-label", "Message sent");
-    }
+            } else {
+                status.textContent = "✓";
+                status.setAttribute("aria-label", "Message sent");
+            }
 
-    meta.appendChild(status);
-}
-  
+            meta.appendChild(status);
+
+            if (message.status === "failed") {
+                const retryButton = document.createElement("button");
+                retryButton.type = "button";
+                retryButton.className = "am-message-retry";
+                retryButton.textContent = "Retry";
+                retryButton.addEventListener("click", () => {
+                    retryMessage(conversation, message.id);
+                });
+
+                meta.appendChild(retryButton);
+            }
+        }
+
         bubble.appendChild(meta);
         row.appendChild(bubble);
         el.messageList.appendChild(row);
-      });
-  
-      el.messageArea.scrollTop = el.messageArea.scrollHeight;
-    };
+    });
+
+    el.messageArea.scrollTop = el.messageArea.scrollHeight;
+};
+
+const retryMessage = async (conversation, messageId) => {
+    const message = conversation.messages.find(
+        item => item.id === messageId
+    );
+
+    if (!message || message.status !== "failed") return;
+
+    message.status = "sending";
+
+    renderMessages(conversation);
+    renderConversations();
+
+    try {
+        const result = await apiRequest(
+            `/messages/${conversation.id}/messages`,
+            {
+                method: "POST",
+                body: JSON.stringify({
+                    body: message.text
+                })
+            }
+        );
+
+        const savedMessage = result.message;
+
+        message.id = savedMessage.id;
+        message.text = savedMessage.body;
+        message.time = new Date(savedMessage.created_at).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+        message.status = "sent";
+
+        renderMessages(conversation);
+        renderConversations();
+
+    } catch (error) {
+        console.error("Pweb Messages: retry failed:", error);
+
+        message.status = "failed";
+
+        renderMessages(conversation);
+        renderConversations();
+
+        showToast("Message could not be sent. Please try again.");
+    }
+};
+
   
     /* =========================================================
        MESSAGE COMPOSER
@@ -561,6 +622,7 @@ conversation.messages = (result.messages || []).map((message) => ({
     };
   
  
+
 
 
 
@@ -595,7 +657,7 @@ const sendMessage = async () => {
         }),
         outgoing: true,
         attachments: [],
-        pending: true
+        status: "sending"
     };
 
     // Display immediately.
@@ -634,7 +696,8 @@ const sendMessage = async () => {
                     minute: "2-digit"
                 }),
                 outgoing: true,
-                attachments: []
+                attachments: [],
+                status: "sent"
             };
         }
 
@@ -644,9 +707,13 @@ const sendMessage = async () => {
     } catch (error) {
         console.error("Pweb Messages: failed to send message:", error);
 
-        conversation.messages = conversation.messages.filter(
-            item => item.id !== temporaryId
+        const failedMessage = conversation.messages.find(
+            item => item.id === temporaryId
         );
+
+        if (failedMessage) {
+            failedMessage.status = "failed";
+        }
 
         renderMessages(conversation);
         renderConversations();
@@ -654,6 +721,7 @@ const sendMessage = async () => {
         showToast("Message could not be sent. Please try again.");
     }
 };
+
 
 
 
