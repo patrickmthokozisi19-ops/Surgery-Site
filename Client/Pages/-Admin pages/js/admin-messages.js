@@ -516,12 +516,24 @@ conversation.messages = (result.messages || []).map((message) => ({
         meta.appendChild(time);
   
         if (message.outgoing) {
-          const status = document.createElement("span");
-          status.className = "am-message-status";
-          status.textContent = "✓";
-          status.setAttribute("aria-label", "Sent locally");
-          meta.appendChild(status);
-        }
+    const status = document.createElement("span");
+    status.className = "am-message-status";
+
+    if (message.status === "sending") {
+        status.textContent = "Sending...";
+        status.setAttribute("aria-label", "Sending message");
+
+    } else if (message.status === "failed") {
+        status.textContent = "Failed";
+        status.setAttribute("aria-label", "Message failed to send");
+
+    } else {
+        status.textContent = "✓";
+        status.setAttribute("aria-label", "Message sent");
+    }
+
+    meta.appendChild(status);
+}
   
         bubble.appendChild(meta);
         row.appendChild(bubble);
@@ -551,6 +563,7 @@ conversation.messages = (result.messages || []).map((message) => ({
  
 
 
+
 const sendMessage = async () => {
     const conversation = getActiveConversation();
 
@@ -563,7 +576,6 @@ const sendMessage = async () => {
 
     if (!text && !pendingAttachments.length) return;
 
-    // Attachments are not connected to the backend yet.
     if (pendingAttachments.length) {
         showToast("Attachment uploads are not available yet.");
         return;
@@ -571,47 +583,78 @@ const sendMessage = async () => {
 
     if (!text) return;
 
+    const temporaryId = `temp-${createId()}`;
+    const now = new Date();
+
+    const message = {
+        id: temporaryId,
+        text,
+        time: now.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+        }),
+        outgoing: true,
+        attachments: [],
+        pending: true
+    };
+
+    // Display immediately.
+    conversation.messages.push(message);
+    conversation.channel = el.channel.value;
+
+    el.messageInput.value = "";
+
+    renderMessages(conversation);
+    renderConversations();
+    updateComposer();
+
+    el.messageInput.focus();
+
     try {
         const result = await apiRequest(
             `/messages/${conversation.id}/messages`,
             {
                 method: "POST",
-                body: JSON.stringify({
-                    body: text
-                })
+                body: JSON.stringify({ body: text })
             }
         );
 
         const savedMessage = result.message;
 
-        const message = {
-            id: savedMessage.id,
-            text: savedMessage.body,
-            time: new Date(savedMessage.created_at).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit"
-            }),
-            outgoing: true,
-            attachments: []
-        };
+        const index = conversation.messages.findIndex(
+            item => item.id === temporaryId
+        );
 
-        conversation.messages.push(message);
-        conversation.channel = el.channel.value;
+        if (index !== -1) {
+            conversation.messages[index] = {
+                id: savedMessage.id,
+                text: savedMessage.body,
+                time: new Date(savedMessage.created_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit"
+                }),
+                outgoing: true,
+                attachments: []
+            };
+        }
 
-        el.messageInput.value = "";
-
-        renderAttachmentPreview();
         renderMessages(conversation);
         renderConversations();
-        updateComposer();
-
-        el.messageInput.focus();
 
     } catch (error) {
         console.error("Pweb Messages: failed to send message:", error);
+
+        conversation.messages = conversation.messages.filter(
+            item => item.id !== temporaryId
+        );
+
+        renderMessages(conversation);
+        renderConversations();
+
         showToast("Message could not be sent. Please try again.");
     }
 };
+
 
 
   
