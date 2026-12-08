@@ -528,6 +528,7 @@ const openConversation = async (conversationId) => {
     };
   
  
+
 const sendMessage = async () => {
     const conversation = getActiveConversation();
 
@@ -589,6 +590,7 @@ const sendMessage = async () => {
         showToast("Message could not be sent. Please try again.");
     }
 };
+
 
   
     /* =========================================================
