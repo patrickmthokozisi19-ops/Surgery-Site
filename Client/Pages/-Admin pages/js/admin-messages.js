@@ -527,51 +527,69 @@ const openConversation = async (conversationId) => {
         `${Math.min(el.messageInput.scrollHeight, 130)}px`;
     };
   
-    const sendMessage = () => {
-      const conversation = getActiveConversation();
-  
-      if (!conversation) {
+ 
+const sendMessage = async () => {
+    const conversation = getActiveConversation();
+
+    if (!conversation) {
         showToast("Select a conversation first.");
         return;
-      }
-  
-      const text = el.messageInput.value.trim();
-  
-      if (!text && !pendingAttachments.length) return;
-  
-      const now = new Date();
-  
-      const time = now.toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-  
-      const message = {
-        id: createId(),
-        text,
-        time,
-        outgoing: true,
-        attachments: pendingAttachments.map((attachment) => ({
-          name: attachment.name,
-          size: attachment.size,
-          isImage: attachment.isImage,
-          previewUrl: attachment.previewUrl
-        }))
-      };
-  
-      conversation.messages.push(message);
-      conversation.channel = el.channel.value;
-  
-      el.messageInput.value = "";
-      pendingAttachments = [];
-  
-      renderAttachmentPreview();
-      renderMessages(conversation);
-      renderConversations();
-      updateComposer();
-  
-      el.messageInput.focus();
-    };
+    }
+
+    const text = el.messageInput.value.trim();
+
+    if (!text && !pendingAttachments.length) return;
+
+    // Attachments are not connected to the backend yet.
+    if (pendingAttachments.length) {
+        showToast("Attachment uploads are not available yet.");
+        return;
+    }
+
+    if (!text) return;
+
+    try {
+        const result = await apiRequest(
+            `/messages/${conversation.id}/messages`,
+            {
+                method: "POST",
+                body: JSON.stringify({
+                    body: text
+                })
+            }
+        );
+
+        const savedMessage = result.message;
+
+        const message = {
+            id: savedMessage.id,
+            text: savedMessage.body,
+            time: new Date(savedMessage.created_at).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit"
+            }),
+            outgoing: true,
+            attachments: []
+        };
+
+        conversation.messages.push(message);
+        conversation.channel = el.channel.value;
+
+        el.messageInput.value = "";
+
+        renderAttachmentPreview();
+        renderMessages(conversation);
+        renderConversations();
+        updateComposer();
+
+        el.messageInput.focus();
+
+    } catch (error) {
+        console.error("Pweb Messages: failed to send message:", error);
+        showToast("Message could not be sent. Please try again.");
+    }
+};
+
   
     /* =========================================================
        ATTACHMENTS
