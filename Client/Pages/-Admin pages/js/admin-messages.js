@@ -1,4 +1,4 @@
-
+import { supabase } from "./supabase-client.js";
 (() => {
     "use strict";
   
@@ -9,20 +9,22 @@
     ========================================================= */
   
     const $ = (id) => document.getElementById(id);
-  async function apiRequest(endpoint, options = {}) {
-    const authKey = Object.keys(localStorage)
-        .find(key => key.includes("auth-token"));
+async function apiRequest(endpoint, options = {}) {
+    const { data: { session }, error } =
+        await supabase.auth.getSession();
 
-    if (!authKey) {
+    if (error || !session) {
         throw new Error("Authentication session not found. Please log in again.");
     }
 
-    const session = JSON.parse(localStorage.getItem(authKey));
-    const token = session?.access_token;
+    const { data: refreshed, error: refreshError } =
+        await supabase.auth.refreshSession();
 
-    if (!token) {
-        throw new Error("Access token not found. Please log in again.");
+    if (refreshError || !refreshed.session) {
+        throw new Error("Your session has expired. Please log in again.");
     }
+
+    const token = refreshed.session.access_token;
 
     const response = await fetch(`/api${endpoint}`, {
         ...options,
