@@ -4,8 +4,9 @@ import express from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requirePracticeMembership } from "../middleware/membership.middleware.js";
 import { randomUUID } from "node:crypto";
-import { fileTypeFromBuffer } from "file-type";
 import { uploadMessageAttachments } from "../middleware/message-upload.middleware.js";
+import { validateMessageFile } from "../utils/message-file-validation.js";
+import path from "node:path";
 const router = express.Router();
 
 router.use(requireAuth, requirePracticeMembership);
@@ -209,10 +210,29 @@ router.get("/:id/messages", async (req, res) => {
 // Send a message.
 // =========================================================
 
-router.post("/:id/messages", async (req, res) => {
+
+router.post("/:id/messages", uploadMessageAttachments, async (req, res) => {
+    const uploadedPaths = [];
+    let databaseCommitted = false;
+    const bucket = "pweb-message-attachments";
+
+    const cleanupUploads = async () => {
+        if (!uploadedPaths.length) return;
+
+        const { error } = await req.userSupabase
+            .storage
+            .from(bucket)
+            .remove(uploadedPaths);
+
+        if (error) {
+            console.error("Attachment cleanup error:", error);
+        }
+    };
+
     try {
         const conversationId = req.params.id;
-        const body = req.body?.body;
+        const body = req.body?.body ?? "";
+        const files = req.files ?? [];
 
         if (!validUUID(conversationId)) {
             return res.status(400).json({
@@ -220,18 +240,44 @@ router.post("/:id/messages", async (req, res) => {
             });
         }
 
-        if (typeof body !== "string" || !body.trim()) {
+        if (typeof body !== "string") {
             return res.status(400).json({
-                message: "Message cannot be empty."
+                message: "Invalid message body."
             });
         }
 
-        if (body.trim().length > 10000) {
+        const trimmedBody = body.trim();
+
+        if (trimmedBody.length > 10000) {
             return res.status(400).json({
                 message: "Message exceeds the 10,000-character limit."
             });
         }
 
+        if (!trimmedBody && files.length === 0) {
+            return res.status(400).json({
+                message: "Message cannot be empty."
+            });
+        }
+
+        if (files.length > 5) {
+            return res.status(400).json({
+                message: "A message can contain a maximum of 5 attachments."
+            });
+        }
+
+        const totalSize = files.reduce(
+            (total, file) => total + file.size,
+            0
+        );
+
+        if (totalSize > 100 * 1024 * 1024) {
+            return res.status(413).json({
+                message: "Combined attachments cannot exceed 100 MB."
+            });
+        }
+
+        // Verify active conversation membership.
         const { data: membership, error: membershipError } =
             await req.userSupabase
                 .from("conversation_members")
@@ -250,36 +296,104 @@ router.post("/:id/messages", async (req, res) => {
             });
         }
 
-        const { data: message, error } = await req.userSupabase
-            .from("messages")
-            .insert({
-                practice_id: req.practiceId,
-                conversation_id: conversationId,
-                sender_id: req.user.id,
-                sender_membership_id: membership.id,
-                body: body.trim()
-            })
-            .select(`
-                id,
-                conversation_id,
-                sender_id,
-                body,
-                created_at
-            `)
-            .single();
+        // Validate every file before uploading any file.
+        const validatedFiles = [];
 
-        if (error) throw error;
+        for (const file of files) {
+            try {
+                const validated = await validateMessageFile(file);
 
-        return res.status(201).json({ message });
+                const originalFilename = path
+                    .basename(String(file.originalname || "").replace(/\\/g, "/"))
+                    .replace(/[\u0000-\u001F\u007F]/g, "")
+                    .trim()
+                    .slice(0, 255);
+
+                validatedFiles.push({
+                    file,
+                    mime: validated.mime,
+                    ext: validated.ext,
+                    originalFilename: originalFilename || `attachment.${validated.ext}`
+                });
+            } catch (validationError) {
+                return res.status(400).json({
+                    message: validationError.message || "Invalid attachment."
+                });
+            }
+        }
+
+        // Upload validated files to private Supabase Storage.
+        const attachmentRecords = [];
+
+        for (const item of validatedFiles) {
+            const storagePath =
+                `${req.practiceId}/${conversationId}/${randomUUID()}.${item.ext}`;
+
+            const { error: uploadError } = await req.userSupabase
+                .storage
+                .from(bucket)
+                .upload(storagePath, item.file.buffer, {
+                    contentType: item.mime,
+                    upsert: false
+                });
+
+            if (uploadError) throw uploadError;
+
+            uploadedPaths.push(storagePath);
+
+            attachmentRecords.push({
+                storage_bucket: bucket,
+                storage_path: storagePath,
+                original_filename: item.originalFilename,
+                mime_type: item.mime,
+                file_size_bytes: item.file.size
+            });
+        }
+
+        // Create the message and its attachment records transactionally.
+        const { data: message, error: messageError } =
+            await req.userSupabase.rpc("send_message_with_attachments", {
+                p_practice_id: req.practiceId,
+                p_conversation_id: conversationId,
+                p_body: trimmedBody,
+                p_attachments: attachmentRecords
+            });
+
+        if (messageError) throw messageError;
+        databaseCommitted = true;
+        // Retrieve attachment metadata without exposing storage paths.
+        const { data: attachments, error: attachmentsError } =
+            await req.userSupabase
+                .from("message_attachments")
+                .select(`
+                    id,
+                    original_filename,
+                    mime_type,
+                    file_size_bytes,
+                    created_at
+                `)
+                .eq("practice_id", req.practiceId)
+                .eq("message_id", message.id);
+
+        if (attachmentsError) throw attachmentsError;
+
+        return res.status(201).json({
+            message,
+            attachments: attachments ?? []
+        });
 
     } catch (error) {
         console.error("Send message error:", error);
 
+if (!databaseCommitted) {
+    await cleanupUploads();
+}
         return res.status(500).json({
             message: "Could not send message."
         });
     }
 });
+
 
 
 // =========================================================

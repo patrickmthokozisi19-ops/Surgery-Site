@@ -11,59 +11,63 @@ import { supabase } from "./supabase-client.js";
   const $ = (id) => document.getElementById(id);
   let sessionRefreshPromise = null;
  
-async function apiRequest(endpoint, options = {}) {
-    const { data: { session }, error } =
-        await supabase.auth.getSession();
 
-    if (error || !session) {
-        throw new Error("Authentication session not found. Please log in again.");
+async function apiRequest(endpoint, options = {}) {
+    const {
+        data: { session },
+        error: sessionError
+    } = await supabase.auth.getSession();
+
+    if (sessionError || !session) {
+        throw new Error("Your session has expired. Please sign in again.");
     }
 
     let validSession = session;
 
-    // Refresh only when the access token is expired or close to expiring.
-    const expiresAt = session.expires_at || 0;
-    const expiresSoon = expiresAt * 1000 <= Date.now() + 60_000;
+    // Refresh the session if it expires within 60 seconds.
+    if (
+        validSession.expires_at &&
+        validSession.expires_at * 1000 <= Date.now() + 60000
+    ) {
+        const { data, error } = await supabase.auth.refreshSession();
 
-    if (expiresSoon) {
-        if (!sessionRefreshPromise) {
-            sessionRefreshPromise = supabase.auth.refreshSession()
-                .finally(() => {
-                    sessionRefreshPromise = null;
-                });
+        if (error || !data.session) {
+            throw new Error("Could not refresh your session. Please sign in again.");
         }
 
-        const { data: refreshed, error: refreshError } =
-            await sessionRefreshPromise;
+        validSession = data.session;
+    }
 
-        if (refreshError || !refreshed.session) {
-            console.error("Session refresh failed:", refreshError);
+    const headers = {
+        ...options.headers,
+        Authorization: `Bearer ${validSession.access_token}`
+    };
 
-            throw new Error(
-                "Your session could not be refreshed. Please log in again."
-            );
-        }
-
-        validSession = refreshed.session;
+    // Let the browser set the multipart boundary for FormData.
+    if (!(options.body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
     }
 
     const response = await fetch(`/api${endpoint}`, {
         ...options,
-        headers: {
-            "Content-Type": "application/json",
-            ...options.headers,
-            Authorization: `Bearer ${validSession.access_token}`
-        }
+        headers
     });
 
-    const result = await response.json().catch(() => ({}));
+    let result;
+
+    try {
+        result = await response.json();
+    } catch {
+        result = {};
+    }
 
     if (!response.ok) {
-        throw new Error(result.message || "Request failed.");
+        throw new Error(result.message || "The request failed.");
     }
 
     return result;
 }
+
 
   const el = {
     workspace: $("am-workspace"),
