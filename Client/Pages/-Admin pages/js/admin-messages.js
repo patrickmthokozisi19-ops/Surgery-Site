@@ -770,6 +770,7 @@ if (message.status === "queued") {
 
 
   
+
 const sendMessage = async () => {
     const conversation = getActiveConversation();
 
@@ -779,15 +780,15 @@ const sendMessage = async () => {
     }
 
     const text = el.messageInput.value.trim();
+    const hasAttachments = pendingAttachments.length > 0;
 
-    if (!text && !pendingAttachments.length) return;
+    if (!text && !hasAttachments) return;
 
-    if (pendingAttachments.length) {
-        showToast("Attachment uploads are not available yet.");
+    // Attachments cannot currently be queued offline.
+    if (hasAttachments && !navigator.onLine) {
+        showToast("Connect to the internet to send attachments.");
         return;
     }
-
-    if (!text) return;
 
     // Prevent a pending autosave from recreating the draft.
     clearTimeout(draftSaveTimeout);
@@ -803,7 +804,9 @@ const sendMessage = async () => {
             minute: "2-digit"
         }),
         outgoing: true,
-        attachments: [],
+        attachments: hasAttachments
+            ? pendingAttachments.map(attachment => ({ ...attachment }))
+            : [],
         status: navigator.onLine ? "sending" : "queued"
     };
 
@@ -817,17 +820,33 @@ const sendMessage = async () => {
     updateComposer();
     el.messageInput.focus();
 
-    // Keep the message queued while offline.
-    if (!navigator.onLine) {
-        return;
-    }
+    // Keep text-only messages queued while offline.
+    if (!navigator.onLine) return;
 
     try {
+        let requestBody;
+
+        if (hasAttachments) {
+            requestBody = new FormData();
+
+            requestBody.append("body", text);
+
+            pendingAttachments.forEach(attachment => {
+                requestBody.append(
+                    "attachments",
+                    attachment.file,
+                    attachment.name
+                );
+            });
+        } else {
+            requestBody = JSON.stringify({ body: text });
+        }
+
         const result = await apiRequest(
             `/messages/${conversation.id}/messages`,
             {
                 method: "POST",
-                body: JSON.stringify({ body: text })
+                body: requestBody
             }
         );
 
@@ -846,8 +865,28 @@ const sendMessage = async () => {
                     hour: "2-digit",
                     minute: "2-digit"
                 }),
+                attachments: (result.attachments ?? []).map(attachment => ({
+                    id: attachment.id,
+                    name: attachment.original_filename,
+                    size: formatFileSize(attachment.file_size_bytes),
+                    sizeBytes: attachment.file_size_bytes,
+                    mimeType: attachment.mime_type,
+                    isImage: attachment.mime_type.startsWith("image/"),
+                    previewUrl: null
+                })),
                 status: "sent"
             };
+        }
+
+        // Clear attachment previews only after successful delivery.
+        if (hasAttachments) {
+            pendingAttachments.forEach(attachment => {
+                if (attachment.previewUrl) {
+                    URL.revokeObjectURL(attachment.previewUrl);
+                }
+            });
+
+            pendingAttachments.length = 0;
         }
 
         // Delete the saved draft after successful delivery.
@@ -858,23 +897,40 @@ const sendMessage = async () => {
 
             conversation.draft = null;
         } catch (draftError) {
-            console.error("Pweb Messages: draft deletion failed:", draftError);
+            console.error(
+                "Pweb Messages: draft deletion failed:",
+                draftError
+            );
         }
 
     } catch (error) {
         console.error("Pweb Messages: failed to send:", error);
 
-        message.status = navigator.onLine ? "failed" : "queued";
+        if (hasAttachments) {
+            // Preserve files in the composer for another attempt.
+            conversation.messages = conversation.messages.filter(
+                item => item.id !== temporaryId
+            );
 
-        if (message.status === "failed") {
-            showToast("Message could not be sent. Please try again.");
+            if (!el.messageInput.value.trim()) {
+                el.messageInput.value = text;
+            }
+
+            showToast("Could not send attachments. They remain in the composer.");
+        } else {
+            message.status = navigator.onLine ? "failed" : "queued";
+
+            if (message.status === "failed") {
+                showToast("Message could not be sent. Please try again.");
+            }
         }
     }
 
     renderMessages(conversation);
     renderConversations();
+    updateComposer();
 };
-;
+
 
 
 
