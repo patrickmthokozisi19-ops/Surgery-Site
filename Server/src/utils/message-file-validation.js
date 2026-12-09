@@ -3,6 +3,10 @@ import { fileTypeFromBuffer } from "file-type";
 import yauzl from "yauzl";
 import path from "node:path";
 
+/* =========================================================
+   OFFICE DOCUMENT TYPES
+========================================================= */
+
 const OFFICE_TYPES = {
     ".docx": {
         mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -10,12 +14,14 @@ const OFFICE_TYPES = {
         contentType:
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
     },
+
     ".xlsx": {
         mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         entry: "xl/workbook.xml",
         contentType:
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
     },
+
     ".pptx": {
         mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         entry: "ppt/presentation.xml",
@@ -24,15 +30,63 @@ const OFFICE_TYPES = {
     }
 };
 
+/* =========================================================
+   SIMPLE FILE TYPES
+========================================================= */
+
 const SIMPLE_TYPES = {
-    ".jpg": { mime: "image/jpeg", ext: "jpg" },
-    ".jpeg": { mime: "image/jpeg", ext: "jpg" },
-    ".png": { mime: "image/png", ext: "png" },
-    ".webp": { mime: "image/webp", ext: "webp" },
-    ".pdf": { mime: "application/pdf", ext: "pdf" },
-    ".txt": { mime: "text/plain", ext: "txt" },
-    ".csv": { mime: "text/csv", ext: "csv" }
+    ".jpg": {
+        mime: "image/jpeg"
+    },
+
+    ".jpeg": {
+        mime: "image/jpeg"
+    },
+
+    ".png": {
+        mime: "image/png"
+    },
+
+    ".webp": {
+        mime: "image/webp"
+    },
+
+    ".pdf": {
+        mime: "application/pdf"
+    },
+
+    ".txt": {
+        mime: "text/plain"
+    },
+
+    ".csv": {
+        mime: "text/csv"
+    }
 };
+
+/* =========================================================
+   TEXT FILE VALIDATION
+========================================================= */
+
+function validateTextFile(buffer) {
+    let content;
+
+    try {
+        content = new TextDecoder("utf-8", {
+            fatal: true
+        }).decode(buffer);
+    } catch {
+        throw new Error("Text file must use valid UTF-8 encoding.");
+    }
+
+    if (content.includes("\0")) {
+        throw new Error("Text file contains invalid binary data.");
+    }
+}
+
+/* =========================================================
+   OFFICE DOCUMENT ARCHIVE VALIDATION
+========================================================= */
 
 function inspectOfficeDocument(buffer, expected) {
     return new Promise((resolve, reject) => {
@@ -43,92 +97,135 @@ function inspectOfficeDocument(buffer, expected) {
                 validateEntrySizes: true
             },
             (error, zipFile) => {
-                if (error) return reject(error);
+                if (error || !zipFile) {
+                    return reject(
+                        new Error("Invalid Office document archive.")
+                    );
+                }
 
-                let contentTypesFound = false;
-                let documentFound = false;
-                let contentTypesValid = false;
                 let entryCount = 0;
                 let totalUncompressedSize = 0;
 
+                let documentFound = false;
+                let contentTypesFound = false;
+                let contentTypesValid = false;
+
+                let settled = false;
+
                 const fail = (message) => {
-                    zipFile.close();
+                    if (settled) return;
+
+                    settled = true;
+
+                    try {
+                        zipFile.close();
+                    } catch {
+                        // Archive may already be closed.
+                    }
+
                     reject(new Error(message));
                 };
 
                 zipFile.on("error", () => {
-                    reject(new Error("Invalid Office document archive."));
+                    fail("Could not read Office document archive.");
                 });
 
                 zipFile.on("entry", (entry) => {
-                    entryCount++;
-                    totalUncompressedSize += entry.uncompressedSize;
+                    if (settled) return;
 
-                    if (
-                        entryCount > 2000 ||
-                        totalUncompressedSize > 100 * 1024 * 1024
-                    ) {
-                        return fail("Office document archive exceeds inspection limits.");
+                    entryCount++;
+
+                    if (entryCount > 2000) {
+                        return fail(
+                            "Office document contains too many files."
+                        );
                     }
 
-                    if (entry.fileName === "[Content_Types].xml") {
-                        contentTypesFound = true;
+                    totalUncompressedSize += entry.uncompressedSize || 0;
 
-                        zipFile.openReadStream(entry, (streamError, stream) => {
-                            if (streamError) {
-                                return fail("Could not inspect Office document.");
-                            }
-
-                            const chunks = [];
-                            let size = 0;
-
-                            stream.on("data", (chunk) => {
-                                size += chunk.length;
-
-                                if (size > 1024 * 1024) {
-                                    stream.destroy(
-                                        new Error("Office metadata is too large.")
-                                    );
-                                    return;
-                                }
-
-                                chunks.push(chunk);
-                            });
-
-                            stream.on("error", () => {
-                                fail("Could not read Office document metadata.");
-                            });
-
-                            stream.on("end", () => {
-                                const xml = Buffer.concat(chunks).toString("utf8");
-
-                                contentTypesValid =
-                                    xml.includes(expected.contentType);
-
-                                zipFile.readEntry();
-                            });
-                        });
-
-                        return;
+                    if (totalUncompressedSize > 100 * 1024 * 1024) {
+                        return fail(
+                            "Office document expands beyond the allowed size."
+                        );
                     }
 
                     if (entry.fileName === expected.entry) {
                         documentFound = true;
                     }
 
+                    if (entry.fileName === "[Content_Types].xml") {
+                        contentTypesFound = true;
+
+                        zipFile.openReadStream(
+                            entry,
+                            (streamError, stream) => {
+                                if (settled) return;
+
+                                if (streamError || !stream) {
+                                    return fail(
+                                        "Could not inspect Office document types."
+                                    );
+                                }
+
+                                const chunks = [];
+                                let totalSize = 0;
+
+                                stream.on("data", (chunk) => {
+                                    totalSize += chunk.length;
+
+                                    if (totalSize > 1024 * 1024) {
+                                        stream.destroy();
+
+                                        return fail(
+                                            "Office document type information is too large."
+                                        );
+                                    }
+
+                                    chunks.push(chunk);
+                                });
+
+                                stream.on("error", () => {
+                                    fail(
+                                        "Could not read Office document types."
+                                    );
+                                });
+
+                                stream.on("end", () => {
+                                    if (settled) return;
+
+                                    const xml = Buffer.concat(chunks)
+                                        .toString("utf8");
+
+                                    contentTypesValid = xml.includes(
+                                        expected.contentType
+                                    );
+
+                                    zipFile.readEntry();
+                                });
+                            }
+                        );
+
+                        return;
+                    }
+
                     zipFile.readEntry();
                 });
 
                 zipFile.on("end", () => {
+                    if (settled) return;
+
                     if (
-                        contentTypesFound &&
-                        contentTypesValid &&
-                        documentFound
+                        !contentTypesFound ||
+                        !contentTypesValid ||
+                        !documentFound
                     ) {
-                        return resolve();
+                        return fail(
+                            "Invalid Office document archive."
+                        );
                     }
 
-                    reject(new Error("File is not a valid supported Office document."));
+                    settled = true;
+                    resolve();
                 });
 
                 zipFile.readEntry();
@@ -137,66 +234,36 @@ function inspectOfficeDocument(buffer, expected) {
     });
 }
 
-function validateTextFile(buffer) {
-    try {
-        const text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
-
-        if (text.includes("\u0000")) {
-            throw new Error("Binary content is not allowed in text files.");
-        }
-    } catch {
-        throw new Error("Text files must contain valid UTF-8 text.");
-    }
-}
+/* =========================================================
+   MAIN FILE VALIDATION
+========================================================= */
 
 export async function validateMessageFile(file) {
-    if (!file?.buffer || !Buffer.isBuffer(file.buffer)) {
+    if (!file || !Buffer.isBuffer(file.buffer)) {
         throw new Error("Invalid uploaded file.");
     }
 
-    const extension = path.extname(file.originalname || "").toLowerCase();
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const claimedMime = file.mimetype;
 
-    const simpleType = SIMPLE_TYPES[extension];
-
-    if (simpleType) {
-        if (simpleType.mime.startsWith("text/")) {
-            if (file.mimetype !== simpleType.mime) {
-                throw new Error("File type does not match its extension.");
-            }
-
-            validateTextFile(file.buffer);
-
-            return {
-                mime: simpleType.mime,
-                ext: simpleType.ext
-            };
-        }
-
-       const detected = await fileTypeFromBuffer(file.buffer);
-
-if (
-    !detected ||
-    detected.mime !== officeType.mime
-) {
-    throw new Error("Invalid Office document archive.");
-}
-
-        return {
-            mime: simpleType.mime,
-            ext: simpleType.ext
-        };
+    if (!ext || !claimedMime) {
+        throw new Error("File extension or MIME type is missing.");
     }
 
-    const officeType = OFFICE_TYPES[extension];
+    /* Office documents */
+
+    const officeType = OFFICE_TYPES[ext];
 
     if (officeType) {
-        if (file.mimetype !== officeType.mime) {
-            throw new Error("Office file type does not match its extension.");
+        if (claimedMime !== officeType.mime) {
+            throw new Error(
+                "File type does not match its extension."
+            );
         }
 
         const detected = await fileTypeFromBuffer(file.buffer);
-console.log("Office file detection:", detected);
-        if (detected?.mime !== "application/zip") {
+
+        if (!detected || detected.mime !== officeType.mime) {
             throw new Error("Invalid Office document archive.");
         }
 
@@ -204,9 +271,32 @@ console.log("Office file detection:", detected);
 
         return {
             mime: officeType.mime,
-            ext: extension.slice(1)
+            ext
         };
     }
 
-    throw new Error("This file type is not supported.");
+    /* Images, PDF and text files */
+
+    const simpleType = SIMPLE_TYPES[ext];
+
+    if (!simpleType || claimedMime !== simpleType.mime) {
+        throw new Error("Unsupported or invalid file type.");
+    }
+
+    if (simpleType.mime.startsWith("text/")) {
+        validateTextFile(file.buffer);
+    } else {
+        const detected = await fileTypeFromBuffer(file.buffer);
+
+        if (!detected || detected.mime !== simpleType.mime) {
+            throw new Error(
+                "File content does not match its extension."
+            );
+        }
+    }
+
+    return {
+        mime: simpleType.mime,
+        ext
+    };
 }

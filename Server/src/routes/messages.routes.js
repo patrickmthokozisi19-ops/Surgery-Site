@@ -72,6 +72,7 @@ router.post("/", async (req, res) => {
         }
 
         const { data: conversationId, error } =
+
             await req.userSupabase.rpc("create_pweb_conversation", {
                 p_practice_id: req.practiceId,
                 p_conversation_type: conversation_type,
@@ -327,8 +328,7 @@ router.post("/:id/messages", uploadMessageAttachments, async (req, res) => {
 
         for (const item of validatedFiles) {
             const storagePath =
-                `${req.practiceId}/${conversationId}/${randomUUID()}.${item.ext}`;
-
+`${req.practiceId}/${conversationId}/${randomUUID()}${item.ext}`;
             const { error: uploadError } = await req.userSupabase
                 .storage
                 .from(bucket)
@@ -350,7 +350,13 @@ router.post("/:id/messages", uploadMessageAttachments, async (req, res) => {
             });
         }
 
+    
         // Create the message and its attachment records transactionally.
+        console.log(
+            "Attachment metadata being sent to RPC:",
+            JSON.stringify(attachmentRecords, null, 2)
+        );
+
         const { data: message, error: messageError } =
             await req.userSupabase.rpc("send_message_with_attachments", {
                 p_practice_id: req.practiceId,
