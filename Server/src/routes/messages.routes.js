@@ -3,7 +3,9 @@ import express from "express";
 
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { requirePracticeMembership } from "../middleware/membership.middleware.js";
-
+import { randomUUID } from "node:crypto";
+import { fileTypeFromBuffer } from "file-type";
+import { uploadMessageAttachments } from "../middleware/message-upload.middleware.js";
 const router = express.Router();
 
 router.use(requireAuth, requirePracticeMembership);
