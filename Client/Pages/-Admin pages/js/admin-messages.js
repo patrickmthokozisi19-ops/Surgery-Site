@@ -461,49 +461,110 @@ import { supabase } from "./supabase-client.js";
     closeFloatingMenus();
   };
 
-  /* =========================================================
-     MESSAGE HISTORY
-  ========================================================= */
+ 
+/* =========================================================
+   MESSAGE HISTORY
+========================================================= */
 
+const renderMessages = (conversation) => {
+    el.messageList.innerHTML = "";
 
- if (message.outgoing) {
-    const status = document.createElement("span");
-    status.className = "am-message-status";
+    conversation.messages.forEach((message) => {
+        const row = document.createElement("div");
 
-    if (message.status === "sending") {
-        status.textContent = "Sending...";
-    } else if (message.status === "retrying") {
-        status.textContent = "Retrying...";
-    } else if (message.status === "queued") {
-        status.textContent = "Waiting for connection";
-    } else if (message.status === "failed") {
-        status.textContent = "Failed";
-    } else {
-        status.textContent = "✓";
-    }
+        row.className = `am-message-row ${
+            message.outgoing ? "is-outgoing" : "is-incoming"
+        }`;
 
-    meta.appendChild(status);
+        const bubble = document.createElement("div");
+        bubble.className = "am-message-bubble";
 
-    if (
-        message.status === "failed" ||
-        message.status === "queued"
-    ) {
-        const retryButton = document.createElement("button");
+        (message.attachments || []).forEach((attachment) => {
+            const attachmentNode = document.createElement("div");
+            attachmentNode.className = "am-message-attachment";
 
-        retryButton.type = "button";
-        retryButton.className = "am-message-retry";
-        retryButton.textContent = "Retry";
-        retryButton.disabled = !navigator.onLine;
-
-        retryButton.addEventListener("click", () => {
-            retryMessage(conversation, message.id);
+            if (attachment.isImage && attachment.previewUrl) {
+                const image = document.createElement("img");
+                image.className = "am-message-image";
+                image.src = attachment.previewUrl;
+                image.alt = attachment.name;
+                image.loading = "lazy";
+                bubble.appendChild(image);
+            } else {
+                attachmentNode.innerHTML = `
+                    <span class="am-message-attachment-icon">▤</span>
+                    <span class="am-message-attachment-info">
+                        <strong>${escapeHTML(attachment.name)}</strong>
+                        <span>${escapeHTML(attachment.size)}</span>
+                    </span>
+                `;
+                bubble.appendChild(attachmentNode);
+            }
         });
 
-        meta.appendChild(retryButton);
-    }
-}
+        if (message.text) {
+            const text = document.createElement("div");
+            text.className = "am-message-text";
+            text.textContent = message.text;
+            bubble.appendChild(text);
+        }
 
-  
+        const meta = document.createElement("div");
+        meta.className = "am-message-meta";
+
+        const time = document.createElement("span");
+        time.textContent = message.time || "";
+        meta.appendChild(time);
+
+        if (message.outgoing) {
+            const status = document.createElement("span");
+            status.className = "am-message-status";
+
+            if (message.status === "sending") {
+                status.textContent = "Sending...";
+            } else if (message.status === "retrying") {
+                status.textContent = "Retrying...";
+            } else if (message.status === "queued") {
+                status.textContent = "Waiting for connection";
+            } else if (message.status === "failed") {
+                status.textContent = "Failed";
+            } else {
+                status.textContent = "✓";
+            }
+
+            meta.appendChild(status);
+
+            if (
+                message.status === "failed" ||
+                message.status === "queued"
+            ) {
+                const retryButton = document.createElement("button");
+
+                retryButton.type = "button";
+                retryButton.className = "am-message-retry";
+                retryButton.textContent = "Retry";
+                retryButton.disabled = !navigator.onLine;
+
+                retryButton.addEventListener("click", () => {
+                    retryMessage(conversation, message.id);
+                });
+
+                meta.appendChild(retryButton);
+            }
+        }
+
+        bubble.appendChild(meta);
+        row.appendChild(bubble);
+        el.messageList.appendChild(row);
+    });
+
+    el.messageArea.scrollTop = el.messageArea.scrollHeight;
+};
+
+
+/* =========================================================
+   RETRY FAILED OR QUEUED MESSAGES
+========================================================= */
 
 const retryMessage = async (conversation, messageId) => {
     const message = conversation.messages.find(
@@ -565,7 +626,6 @@ const retryMessage = async (conversation, messageId) => {
         renderConversations();
     }
 };
-
 
 
   /* =========================================================
