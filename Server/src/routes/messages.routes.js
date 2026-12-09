@@ -281,6 +281,138 @@ router.post("/:id/messages", async (req, res) => {
 
 
 // =========================================================
+// GET /api/messages/:id/draft
+// Retrieve the signed-in user's conversation draft.
+// =========================================================
+
+router.get("/:id/draft", async (req, res) => {
+    try {
+        const conversationId = req.params.id;
+
+        if (!validUUID(conversationId)) {
+            return res.status(400).json({
+                message: "Invalid conversation ID."
+            });
+        }
+
+        const { data, error } = await req.userSupabase
+            .from("message_drafts")
+            .select("id, conversation_id, body, updated_at")
+            .eq("practice_id", req.practiceId)
+            .eq("conversation_id", conversationId)
+            .eq("user_id", req.user.id)
+            .maybeSingle();
+
+        if (error) throw error;
+
+        return res.json({
+            draft: data ?? null
+        });
+
+    } catch (error) {
+        console.error("Load message draft error:", error);
+
+        return res.status(500).json({
+            message: "Could not load message draft."
+        });
+    }
+});
+
+
+// =========================================================
+// PUT /api/messages/:id/draft
+// Save or update the signed-in user's draft.
+// =========================================================
+
+router.put("/:id/draft", async (req, res) => {
+    try {
+        const conversationId = req.params.id;
+        const body = req.body?.body;
+
+        if (!validUUID(conversationId)) {
+            return res.status(400).json({
+                message: "Invalid conversation ID."
+            });
+        }
+
+        if (typeof body !== "string" || !body.trim()) {
+            return res.status(400).json({
+                message: "Draft cannot be empty."
+            });
+        }
+
+        if (body.trim().length > 10000) {
+            return res.status(400).json({
+                message: "Draft exceeds the 10,000-character limit."
+            });
+        }
+
+        const { data: draft, error } = await req.userSupabase
+            .from("message_drafts")
+            .upsert({
+                practice_id: req.practiceId,
+                conversation_id: conversationId,
+                user_id: req.user.id,
+                body: body.trim(),
+                updated_at: new Date().toISOString()
+            }, {
+                onConflict: "conversation_id,user_id"
+            })
+            .select("id, conversation_id, body, updated_at")
+            .single();
+
+        if (error) throw error;
+
+        return res.json({ draft });
+
+    } catch (error) {
+        console.error("Save message draft error:", error);
+
+        return res.status(500).json({
+            message: "Could not save message draft."
+        });
+    }
+});
+
+
+// =========================================================
+// DELETE /api/messages/:id/draft
+// Delete the signed-in user's draft.
+// =========================================================
+
+router.delete("/:id/draft", async (req, res) => {
+    try {
+        const conversationId = req.params.id;
+
+        if (!validUUID(conversationId)) {
+            return res.status(400).json({
+                message: "Invalid conversation ID."
+            });
+        }
+
+        const { error } = await req.userSupabase
+            .from("message_drafts")
+            .delete()
+            .eq("practice_id", req.practiceId)
+            .eq("conversation_id", conversationId)
+            .eq("user_id", req.user.id);
+
+        if (error) throw error;
+
+        return res.json({
+            message: "Draft deleted."
+        });
+
+    } catch (error) {
+        console.error("Delete message draft error:", error);
+
+        return res.status(500).json({
+            message: "Could not delete message draft."
+        });
+    }
+});
+
+// =========================================================
 // GET /api/messages/:id/members
 // Load active conversation members and their names.
 // =========================================================
