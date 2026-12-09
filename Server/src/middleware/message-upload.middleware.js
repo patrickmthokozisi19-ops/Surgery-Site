@@ -3,7 +3,7 @@ import multer from "multer";
 
 export const MAX_FILE_SIZE = 50 * 1024 * 1024;
 export const MAX_FILES = 5;
-
+export const MAX_TOTAL_UPLOAD_SIZE = 100 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
     // Images
     "image/jpeg",
@@ -51,7 +51,16 @@ export function uploadMessageAttachments(req, res, next) {
         if (!error) {
             return next();
         }
+        const totalSize = (req.files ?? []).reduce(
+            (total, file) => total + file.size,
+            0
+        );
 
+        if (totalSize > MAX_TOTAL_UPLOAD_SIZE) {
+            return res.status(413).json({
+                message: "Combined attachments cannot exceed 100 MB."
+            });
+        }
         if (error instanceof multer.MulterError) {
             if (error.code === "LIMIT_FILE_SIZE") {
                 return res.status(413).json({
