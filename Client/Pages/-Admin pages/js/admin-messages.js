@@ -124,7 +124,65 @@ import { supabase } from "./supabase-client.js";
   let pendingAttachments = [];
   let toastTimeout = null;
 
+  let draftSaveTimeout = null;
+  let draftSaveVersion = 0;
 
+  const saveDraft = async (conversation, body) => {
+    if (!conversation) return;
+
+    const text = body.trim();
+
+    // Empty drafts are deleted.
+    if (!text) {
+      try {
+        await apiRequest(`/messages/${conversation.id}/draft`, {
+          method: "DELETE"
+        });
+
+        conversation.draft = null;
+        renderConversations();
+      } catch (error) {
+        console.error("Delete draft error:", error);
+      }
+
+      return;
+    }
+
+    const version = ++draftSaveVersion;
+
+    try {
+      const result = await apiRequest(
+        `/messages/${conversation.id}/draft`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ body: text })
+        }
+      );
+
+      // Ignore outdated responses.
+      if (version !== draftSaveVersion) return;
+
+      conversation.draft = result.draft;
+      renderConversations();
+
+    } catch (error) {
+      console.error("Save draft error:", error);
+    }
+  };
+
+  const scheduleDraftSave = () => {
+    const conversation = getActiveConversation();
+
+    if (!conversation) return;
+
+    clearTimeout(draftSaveTimeout);
+
+    const body = el.messageInput.value;
+
+    draftSaveTimeout = setTimeout(() => {
+      saveDraft(conversation, body);
+    }, 700);
+  };
 
   /* =========================================================
      HELPERS
@@ -160,6 +218,10 @@ import { supabase } from "./supabase-client.js";
     conversation.messages[conversation.messages.length - 1] || null;
 
   const getPreview = (conversation) => {
+    if (conversation.draft?.body) {
+      return `Draft: ${conversation.draft.body}`;
+    }
+
     const message = getLastMessage(conversation);
 
     if (!message) return "No messages yet";
@@ -236,9 +298,11 @@ import { supabase } from "./supabase-client.js";
       // Load members and messages for each conversation.
       conversations = await Promise.all(
         (result.conversations || []).map(async conversation => {
-          const [memberResult, messageResult] = await Promise.all([
+
+          const [memberResult, messageResult, draftResult] = await Promise.all([
             apiRequest(`/messages/${conversation.id}/members`),
-            apiRequest(`/messages/${conversation.id}/messages`)
+            apiRequest(`/messages/${conversation.id}/messages`),
+            apiRequest(`/messages/${conversation.id}/draft`)
           ]);
 
           const members = memberResult.members || [];
@@ -271,7 +335,8 @@ import { supabase } from "./supabase-client.js";
             createdAt: conversation.created_at,
             createdBy: conversation.created_by,
             members,
-            messages
+            messages,
+            draft: draftResult.draft
           };
         })
       );
@@ -422,9 +487,10 @@ import { supabase } from "./supabase-client.js";
     renderConversations();
 
     try {
-      const result = await apiRequest(
-        `/messages/${conversation.id}/messages`
-      );
+      const [result, draftResult] = await Promise.all([
+    apiRequest(`/messages/${conversation.id}/messages`),
+    apiRequest(`/messages/${conversation.id}/draft`)
+]);
 
       const { data: { session } } = await supabase.auth.getSession();
       const currentUserId = session?.user?.id;
@@ -442,8 +508,14 @@ import { supabase } from "./supabase-client.js";
 
       // Only render if this conversation is still open.
       if (activeConversationId === conversation.id) {
-        renderMessages(conversation);
-      }
+    conversation.draft = draftResult.draft;
+
+    el.messageInput.value = conversation.draft?.body || "";
+
+    renderMessages(conversation);
+    renderConversations();
+    updateComposer();
+}
 
     } catch (error) {
       console.error("Pweb Messages: failed to load messages:", error);
@@ -461,128 +533,127 @@ import { supabase } from "./supabase-client.js";
     closeFloatingMenus();
   };
 
- 
-/* =========================================================
-   MESSAGE HISTORY
-========================================================= */
 
-const renderMessages = (conversation) => {
+  /* =========================================================
+     MESSAGE HISTORY
+  ========================================================= */
+
+  const renderMessages = (conversation) => {
     el.messageList.innerHTML = "";
 
     conversation.messages.forEach((message) => {
-        const row = document.createElement("div");
+      const row = document.createElement("div");
 
-        row.className = `am-message-row ${
-            message.outgoing ? "is-outgoing" : "is-incoming"
+      row.className = `am-message-row ${message.outgoing ? "is-outgoing" : "is-incoming"
         }`;
 
-        const bubble = document.createElement("div");
-        bubble.className = "am-message-bubble";
+      const bubble = document.createElement("div");
+      bubble.className = "am-message-bubble";
 
-        (message.attachments || []).forEach((attachment) => {
-            const attachmentNode = document.createElement("div");
-            attachmentNode.className = "am-message-attachment";
+      (message.attachments || []).forEach((attachment) => {
+        const attachmentNode = document.createElement("div");
+        attachmentNode.className = "am-message-attachment";
 
-            if (attachment.isImage && attachment.previewUrl) {
-                const image = document.createElement("img");
-                image.className = "am-message-image";
-                image.src = attachment.previewUrl;
-                image.alt = attachment.name;
-                image.loading = "lazy";
-                bubble.appendChild(image);
-            } else {
-                attachmentNode.innerHTML = `
+        if (attachment.isImage && attachment.previewUrl) {
+          const image = document.createElement("img");
+          image.className = "am-message-image";
+          image.src = attachment.previewUrl;
+          image.alt = attachment.name;
+          image.loading = "lazy";
+          bubble.appendChild(image);
+        } else {
+          attachmentNode.innerHTML = `
                     <span class="am-message-attachment-icon">▤</span>
                     <span class="am-message-attachment-info">
                         <strong>${escapeHTML(attachment.name)}</strong>
                         <span>${escapeHTML(attachment.size)}</span>
                     </span>
                 `;
-                bubble.appendChild(attachmentNode);
-            }
-        });
+          bubble.appendChild(attachmentNode);
+        }
+      });
 
-        if (message.text) {
-            const text = document.createElement("div");
-            text.className = "am-message-text";
-            text.textContent = message.text;
-            bubble.appendChild(text);
+      if (message.text) {
+        const text = document.createElement("div");
+        text.className = "am-message-text";
+        text.textContent = message.text;
+        bubble.appendChild(text);
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "am-message-meta";
+
+      const time = document.createElement("span");
+      time.textContent = message.time || "";
+      meta.appendChild(time);
+
+      if (message.outgoing) {
+        const status = document.createElement("span");
+        status.className = "am-message-status";
+
+        if (message.status === "sending") {
+          status.textContent = "Sending...";
+        } else if (message.status === "retrying") {
+          status.textContent = "Retrying...";
+        } else if (message.status === "queued") {
+          status.textContent = "Waiting for connection";
+        } else if (message.status === "failed") {
+          status.textContent = "Failed";
+        } else {
+          status.textContent = "✓";
         }
 
-        const meta = document.createElement("div");
-        meta.className = "am-message-meta";
+        meta.appendChild(status);
 
-        const time = document.createElement("span");
-        time.textContent = message.time || "";
-        meta.appendChild(time);
+        if (
+          message.status === "failed" ||
+          message.status === "queued"
+        ) {
+          const retryButton = document.createElement("button");
 
-        if (message.outgoing) {
-            const status = document.createElement("span");
-            status.className = "am-message-status";
+          retryButton.type = "button";
+          retryButton.className = "am-message-retry";
+          retryButton.textContent = "Retry";
+          retryButton.disabled = !navigator.onLine;
 
-            if (message.status === "sending") {
-                status.textContent = "Sending...";
-            } else if (message.status === "retrying") {
-                status.textContent = "Retrying...";
-            } else if (message.status === "queued") {
-                status.textContent = "Waiting for connection";
-            } else if (message.status === "failed") {
-                status.textContent = "Failed";
-            } else {
-                status.textContent = "✓";
-            }
+          retryButton.addEventListener("click", () => {
+            retryMessage(conversation, message.id);
+          });
 
-            meta.appendChild(status);
-
-            if (
-                message.status === "failed" ||
-                message.status === "queued"
-            ) {
-                const retryButton = document.createElement("button");
-
-                retryButton.type = "button";
-                retryButton.className = "am-message-retry";
-                retryButton.textContent = "Retry";
-                retryButton.disabled = !navigator.onLine;
-
-                retryButton.addEventListener("click", () => {
-                    retryMessage(conversation, message.id);
-                });
-
-                meta.appendChild(retryButton);
-            }
+          meta.appendChild(retryButton);
         }
+      }
 
-        bubble.appendChild(meta);
-        row.appendChild(bubble);
-        el.messageList.appendChild(row);
+      bubble.appendChild(meta);
+      row.appendChild(bubble);
+      el.messageList.appendChild(row);
     });
 
     el.messageArea.scrollTop = el.messageArea.scrollHeight;
-};
+  };
 
 
-/* =========================================================
-   RETRY FAILED OR QUEUED MESSAGES
-========================================================= */
+  /* =========================================================
+     RETRY FAILED OR QUEUED MESSAGES
+  ========================================================= */
 
-const retryMessage = async (conversation, messageId) => {
+  const retryMessage = async (conversation, messageId) => {
     const message = conversation.messages.find(
-        item => item.id === messageId
+      item => item.id === messageId
     );
 
     if (
-        !message ||
-        !["failed", "queued"].includes(message.status)
+      !message ||
+      !["failed", "queued"].includes(message.status)
     ) {
-        return;
+      return;
     }
 
     if (!navigator.onLine) {
-        message.status = "queued";
-        renderMessages(conversation);
-        renderConversations();
-        return;
+      message.status = "queued";
+      renderMessages(conversation);
+      renderConversations();
+      return;
     }
 
     message.status = "retrying";
@@ -591,41 +662,41 @@ const retryMessage = async (conversation, messageId) => {
     renderConversations();
 
     try {
-        const result = await apiRequest(
-            `/messages/${conversation.id}/messages`,
-            {
-                method: "POST",
-                body: JSON.stringify({
-                    body: message.text
-                })
-            }
-        );
+      const result = await apiRequest(
+        `/messages/${conversation.id}/messages`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            body: message.text
+          })
+        }
+      );
 
-        const savedMessage = result.message;
+      const savedMessage = result.message;
 
-        message.id = savedMessage.id;
-        message.text = savedMessage.body;
-        message.time = new Date(savedMessage.created_at).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit"
-        });
+      message.id = savedMessage.id;
+      message.text = savedMessage.body;
+      message.time = new Date(savedMessage.created_at).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
 
-        message.status = "sent";
+      message.status = "sent";
 
     } catch (error) {
-        console.error("Pweb Messages: retry failed:", error);
+      console.error("Pweb Messages: retry failed:", error);
 
-        message.status = navigator.onLine ? "failed" : "queued";
+      message.status = navigator.onLine ? "failed" : "queued";
 
-        if (message.status === "failed") {
-            showToast("Message could not be sent. Please try again.");
-        }
+      if (message.status === "failed") {
+        showToast("Message could not be sent. Please try again.");
+      }
 
     } finally {
-        renderMessages(conversation);
-        renderConversations();
+      renderMessages(conversation);
+      renderConversations();
     }
-};
+  };
 
 
   /* =========================================================
@@ -650,7 +721,8 @@ const retryMessage = async (conversation, messageId) => {
 
 
 
-  const sendMessage = async () => {
+  
+const sendMessage = async () => {
     const conversation = getActiveConversation();
 
     if (!conversation) {
@@ -668,6 +740,10 @@ const retryMessage = async (conversation, messageId) => {
     }
 
     if (!text) return;
+
+    // Prevent a pending autosave from recreating the draft.
+    clearTimeout(draftSaveTimeout);
+    draftSaveVersion++;
 
     const temporaryId = `temp-${createId()}`;
 
@@ -693,7 +769,7 @@ const retryMessage = async (conversation, messageId) => {
     updateComposer();
     el.messageInput.focus();
 
-    // Do not attempt a request while offline.
+    // Keep the message queued while offline.
     if (!navigator.onLine) {
         return;
     }
@@ -726,6 +802,17 @@ const retryMessage = async (conversation, messageId) => {
             };
         }
 
+        // Delete the saved draft after successful delivery.
+        try {
+            await apiRequest(`/messages/${conversation.id}/draft`, {
+                method: "DELETE"
+            });
+
+            conversation.draft = null;
+        } catch (draftError) {
+            console.error("Pweb Messages: draft deletion failed:", draftError);
+        }
+
     } catch (error) {
         console.error("Pweb Messages: failed to send:", error);
 
@@ -739,6 +826,7 @@ const retryMessage = async (conversation, messageId) => {
     renderMessages(conversation);
     renderConversations();
 };
+;
 
 
 
@@ -1048,8 +1136,10 @@ const retryMessage = async (conversation, messageId) => {
   });
   el.backToList.addEventListener("click", returnToConversationList);
 
-  el.messageInput.addEventListener("input", updateComposer);
-
+el.messageInput.addEventListener("input", () => {
+    updateComposer();
+    scheduleDraftSave();
+});
   el.messageInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -1242,13 +1332,13 @@ const retryMessage = async (conversation, messageId) => {
     console.info("Pweb Messages: connection restored.");
 
     conversations.forEach(conversation => {
-        conversation.messages
-            .filter(message => message.status === "queued")
-            .forEach(message => {
-                retryMessage(conversation, message.id);
-            });
+      conversation.messages
+        .filter(message => message.status === "queued")
+        .forEach(message => {
+          retryMessage(conversation, message.id);
+        });
     });
-});
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initialise, { once: true });
