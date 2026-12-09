@@ -466,93 +466,42 @@ import { supabase } from "./supabase-client.js";
   ========================================================= */
 
 
-  const renderMessages = (conversation) => {
-    el.messageList.innerHTML = "";
+ if (message.outgoing) {
+    const status = document.createElement("span");
+    status.className = "am-message-status";
 
-    conversation.messages.forEach((message) => {
-      const row = document.createElement("div");
-      row.className = `am-message-row ${message.outgoing ? "is-outgoing" : "is-incoming"
-        }`;
+    if (message.status === "sending") {
+        status.textContent = "Sending...";
+    } else if (message.status === "retrying") {
+        status.textContent = "Retrying...";
+    } else if (message.status === "queued") {
+        status.textContent = "Waiting for connection";
+    } else if (message.status === "failed") {
+        status.textContent = "Failed";
+    } else {
+        status.textContent = "✓";
+    }
 
-      const bubble = document.createElement("div");
-      bubble.className = "am-message-bubble";
+    meta.appendChild(status);
 
-      (message.attachments || []).forEach((attachment) => {
-        const attachmentNode = document.createElement("div");
-        attachmentNode.className = "am-message-attachment";
+    if (
+        message.status === "failed" ||
+        message.status === "queued"
+    ) {
+        const retryButton = document.createElement("button");
 
-        if (attachment.isImage && attachment.previewUrl) {
-          const image = document.createElement("img");
-          image.className = "am-message-image";
-          image.src = attachment.previewUrl;
-          image.alt = attachment.name;
-          image.loading = "lazy";
-          bubble.appendChild(image);
-        } else {
-          attachmentNode.innerHTML = `
-                    <span class="am-message-attachment-icon" aria-hidden="true">▤</span>
-                    <span class="am-message-attachment-info">
-                        <strong>${escapeHTML(attachment.name)}</strong>
-                        <span>${escapeHTML(attachment.size)}</span>
-                    </span>
-                `;
-          bubble.appendChild(attachmentNode);
-        }
-      });
+        retryButton.type = "button";
+        retryButton.className = "am-message-retry";
+        retryButton.textContent = "Retry";
+        retryButton.disabled = !navigator.onLine;
 
-      if (message.text) {
-        const text = document.createElement("div");
-        text.className = "am-message-text";
-        text.textContent = message.text;
-        bubble.appendChild(text);
-      }
-
-      const meta = document.createElement("div");
-      meta.className = "am-message-meta";
-
-      const time = document.createElement("span");
-      time.textContent = message.time || "";
-      meta.appendChild(time);
-
-      if (message.outgoing) {
-        const status = document.createElement("span");
-        status.className = "am-message-status";
-
-        if (message.status === "sending") {
-          status.textContent = "Sending...";
-          status.setAttribute("aria-label", "Sending message");
-
-        } else if (message.status === "failed") {
-          status.textContent = "Failed";
-          status.setAttribute("aria-label", "Message failed to send");
-
-        } else {
-          status.textContent = "✓";
-          status.setAttribute("aria-label", "Message sent");
-        }
-
-        meta.appendChild(status);
-
-        if (message.status === "failed") {
-          const retryButton = document.createElement("button");
-          retryButton.type = "button";
-          retryButton.className = "am-message-retry";
-          retryButton.textContent = "Retry";
-          retryButton.addEventListener("click", () => {
+        retryButton.addEventListener("click", () => {
             retryMessage(conversation, message.id);
-          });
+        });
 
-          meta.appendChild(retryButton);
-        }
-      }
-
-      bubble.appendChild(meta);
-      row.appendChild(bubble);
-      el.messageList.appendChild(row);
-    });
-
-    el.messageArea.scrollTop = el.messageArea.scrollHeight;
-  };
+        meta.appendChild(retryButton);
+    }
+}
 
   
 
@@ -561,7 +510,19 @@ const retryMessage = async (conversation, messageId) => {
         item => item.id === messageId
     );
 
-    if (!message || message.status !== "failed") return;
+    if (
+        !message ||
+        !["failed", "queued"].includes(message.status)
+    ) {
+        return;
+    }
+
+    if (!navigator.onLine) {
+        message.status = "queued";
+        renderMessages(conversation);
+        renderConversations();
+        return;
+    }
 
     message.status = "retrying";
 
@@ -587,13 +548,17 @@ const retryMessage = async (conversation, messageId) => {
             hour: "2-digit",
             minute: "2-digit"
         });
+
         message.status = "sent";
 
     } catch (error) {
         console.error("Pweb Messages: retry failed:", error);
-        message.status = "failed";
 
-        showToast("Message could not be sent. Please try again.");
+        message.status = navigator.onLine ? "failed" : "queued";
+
+        if (message.status === "failed") {
+            showToast("Message could not be sent. Please try again.");
+        }
 
     } finally {
         renderMessages(conversation);
@@ -629,8 +594,8 @@ const retryMessage = async (conversation, messageId) => {
     const conversation = getActiveConversation();
 
     if (!conversation) {
-      showToast("Select a conversation first.");
-      return;
+        showToast("Select a conversation first.");
+        return;
     }
 
     const text = el.messageInput.value.trim();
@@ -638,28 +603,26 @@ const retryMessage = async (conversation, messageId) => {
     if (!text && !pendingAttachments.length) return;
 
     if (pendingAttachments.length) {
-      showToast("Attachment uploads are not available yet.");
-      return;
+        showToast("Attachment uploads are not available yet.");
+        return;
     }
 
     if (!text) return;
 
     const temporaryId = `temp-${createId()}`;
-    const now = new Date();
 
     const message = {
-      id: temporaryId,
-      text,
-      time: now.toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit"
-      }),
-      outgoing: true,
-      attachments: [],
-      status: "sending"
+        id: temporaryId,
+        text,
+        time: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+        }),
+        outgoing: true,
+        attachments: [],
+        status: navigator.onLine ? "sending" : "queued"
     };
 
-    // Display immediately.
     conversation.messages.push(message);
     conversation.channel = el.channel.value;
 
@@ -668,58 +631,54 @@ const retryMessage = async (conversation, messageId) => {
     renderMessages(conversation);
     renderConversations();
     updateComposer();
-
     el.messageInput.focus();
 
+    // Do not attempt a request while offline.
+    if (!navigator.onLine) {
+        return;
+    }
+
     try {
-      const result = await apiRequest(
-        `/messages/${conversation.id}/messages`,
-        {
-          method: "POST",
-          body: JSON.stringify({ body: text })
+        const result = await apiRequest(
+            `/messages/${conversation.id}/messages`,
+            {
+                method: "POST",
+                body: JSON.stringify({ body: text })
+            }
+        );
+
+        const savedMessage = result.message;
+
+        const index = conversation.messages.findIndex(
+            item => item.id === temporaryId
+        );
+
+        if (index !== -1) {
+            conversation.messages[index] = {
+                ...message,
+                id: savedMessage.id,
+                text: savedMessage.body,
+                time: new Date(savedMessage.created_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit"
+                }),
+                status: "sent"
+            };
         }
-      );
-
-      const savedMessage = result.message;
-
-      const index = conversation.messages.findIndex(
-        item => item.id === temporaryId
-      );
-
-      if (index !== -1) {
-        conversation.messages[index] = {
-          id: savedMessage.id,
-          text: savedMessage.body,
-          time: new Date(savedMessage.created_at).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit"
-          }),
-          outgoing: true,
-          attachments: [],
-          status: "sent"
-        };
-      }
-
-      renderMessages(conversation);
-      renderConversations();
 
     } catch (error) {
-      console.error("Pweb Messages: failed to send message:", error);
+        console.error("Pweb Messages: failed to send:", error);
 
-      const failedMessage = conversation.messages.find(
-        item => item.id === temporaryId
-      );
+        message.status = navigator.onLine ? "failed" : "queued";
 
-      if (failedMessage) {
-        failedMessage.status = "failed";
-      }
-
-      renderMessages(conversation);
-      renderConversations();
-
-      showToast("Message could not be sent. Please try again.");
+        if (message.status === "failed") {
+            showToast("Message could not be sent. Please try again.");
+        }
     }
-  };
+
+    renderMessages(conversation);
+    renderConversations();
+};
 
 
 
@@ -1219,6 +1178,17 @@ const retryMessage = async (conversation, messageId) => {
 
     console.info("Pweb Messages: initialised.");
   };
+  window.addEventListener("online", () => {
+    console.info("Pweb Messages: connection restored.");
+
+    conversations.forEach(conversation => {
+        conversation.messages
+            .filter(message => message.status === "queued")
+            .forEach(message => {
+                retryMessage(conversation, message.id);
+            });
+    });
+});
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initialise, { once: true });
