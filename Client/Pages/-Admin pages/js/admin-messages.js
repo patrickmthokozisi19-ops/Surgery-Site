@@ -9,40 +9,62 @@ import { supabase } from "./supabase-client.js";
   ========================================================= */
 
   const $ = (id) => document.getElementById(id);
-  async function apiRequest(endpoint, options = {}) {
+  let sessionRefreshPromise = null;
+ 
+async function apiRequest(endpoint, options = {}) {
     const { data: { session }, error } =
-      await supabase.auth.getSession();
+        await supabase.auth.getSession();
 
     if (error || !session) {
-      throw new Error("Authentication session not found. Please log in again.");
+        throw new Error("Authentication session not found. Please log in again.");
     }
 
-    const { data: refreshed, error: refreshError } =
-      await supabase.auth.refreshSession();
+    let validSession = session;
 
-    if (refreshError || !refreshed.session) {
-      throw new Error("Your session has expired. Please log in again.");
+    // Refresh only when the access token is expired or close to expiring.
+    const expiresAt = session.expires_at || 0;
+    const expiresSoon = expiresAt * 1000 <= Date.now() + 60_000;
+
+    if (expiresSoon) {
+        if (!sessionRefreshPromise) {
+            sessionRefreshPromise = supabase.auth.refreshSession()
+                .finally(() => {
+                    sessionRefreshPromise = null;
+                });
+        }
+
+        const { data: refreshed, error: refreshError } =
+            await sessionRefreshPromise;
+
+        if (refreshError || !refreshed.session) {
+            console.error("Session refresh failed:", refreshError);
+
+            throw new Error(
+                "Your session could not be refreshed. Please log in again."
+            );
+        }
+
+        validSession = refreshed.session;
     }
-
-    const token = refreshed.session.access_token;
 
     const response = await fetch(`/api${endpoint}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-        Authorization: `Bearer ${token}`
-      }
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...options.headers,
+            Authorization: `Bearer ${validSession.access_token}`
+        }
     });
 
     const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(result.message || "Request failed.");
+        throw new Error(result.message || "Request failed.");
     }
 
     return result;
-  }
+}
+
   const el = {
     workspace: $("am-workspace"),
     conversationList: $("amConversationList"),
@@ -637,23 +659,24 @@ import { supabase } from "./supabase-client.js";
      RETRY FAILED OR QUEUED MESSAGES
   ========================================================= */
 
-  const retryMessage = async (conversation, messageId) => {
+ 
+const retryMessage = async (conversation, messageId) => {
     const message = conversation.messages.find(
-      item => item.id === messageId
+        item => item.id === messageId
     );
 
     if (
-      !message ||
-      !["failed", "queued"].includes(message.status)
+        !message ||
+        !["failed", "queued"].includes(message.status)
     ) {
-      return;
+        return;
     }
 
     if (!navigator.onLine) {
-      message.status = "queued";
-      renderMessages(conversation);
-      renderConversations();
-      return;
+        message.status = "queued";
+        renderMessages(conversation);
+        renderConversations();
+        return;
     }
 
     message.status = "retrying";
@@ -662,41 +685,62 @@ import { supabase } from "./supabase-client.js";
     renderConversations();
 
     try {
-      const result = await apiRequest(
-        `/messages/${conversation.id}/messages`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            body: message.text
-          })
+        const result = await apiRequest(
+            `/messages/${conversation.id}/messages`,
+            {
+                method: "POST",
+                body: JSON.stringify({
+                    body: message.text
+                })
+            }
+        );
+
+        const savedMessage = result.message;
+
+        message.id = savedMessage.id;
+        message.text = savedMessage.body;
+        message.time = new Date(savedMessage.created_at).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+
+        message.status = "sent";
+
+        // Remove the saved draft after successful retry.
+        try {
+            await apiRequest(`/messages/${conversation.id}/draft`, {
+                method: "DELETE"
+            });
+
+            conversation.draft = null;
+        } catch (draftError) {
+            console.error("Pweb Messages: draft deletion failed:", draftError);
         }
-      );
-
-      const savedMessage = result.message;
-
-      message.id = savedMessage.id;
-      message.text = savedMessage.body;
-      message.time = new Date(savedMessage.created_at).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-
-      message.status = "sent";
 
     } catch (error) {
-      console.error("Pweb Messages: retry failed:", error);
+console.error("Pweb Messages: retry failed:", {
+    error,
+    online: navigator.onLine,
+    messageId: message.id,
+    conversationId: conversation.id
+});
+       message.status =
+    !navigator.onLine || error instanceof TypeError
+        ? "queued"
+        : "failed";
 
-      message.status = navigator.onLine ? "failed" : "queued";
-
-      if (message.status === "failed") {
-        showToast("Message could not be sent. Please try again.");
-      }
+if (message.status === "queued") {
+    showToast("Connection interrupted. Message is queued for retry.");
+} else {
+    showToast("Message could not be sent. Please try again.");
+}
 
     } finally {
-      renderMessages(conversation);
-      renderConversations();
+        renderMessages(conversation);
+        renderConversations();
     }
-  };
+};
+
 
 
   /* =========================================================
