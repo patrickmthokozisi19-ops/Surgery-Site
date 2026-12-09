@@ -172,14 +172,14 @@ export async function validateMessageFile(file) {
             };
         }
 
-        const detected = await fileTypeFromBuffer(file.buffer);
+       const detected = await fileTypeFromBuffer(file.buffer);
 
-        if (
-            !detected ||
-            detected.mime !== simpleType.mime
-        ) {
-            throw new Error("File contents do not match the claimed file type.");
-        }
+if (
+    !detected ||
+    detected.mime !== officeType.mime
+) {
+    throw new Error("Invalid Office document archive.");
+}
 
         return {
             mime: simpleType.mime,
@@ -195,7 +195,7 @@ export async function validateMessageFile(file) {
         }
 
         const detected = await fileTypeFromBuffer(file.buffer);
-
+console.log("Office file detection:", detected);
         if (detected?.mime !== "application/zip") {
             throw new Error("Invalid Office document archive.");
         }
